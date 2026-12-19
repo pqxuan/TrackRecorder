@@ -1,0 +1,14 @@
+{
+  "name": "track-recorder-assets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle:tiles": "node tools/bundle.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "@mapbox/vector-tile": "3.0.0",
+    "@mapbox/point-geometry": "1.1.0",
+    "pbf": "5.1.2"
+  }
+}

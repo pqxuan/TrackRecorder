@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/;">
+<title>轨迹记录仪</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"><header><h1>记录</h1></header><main id="startup">
+  <p>正在加载行程…</p>
+  <div id="webError" class="warning" hidden role="alert">
+    <h2>无法加载记录页</h2>
+    <p>请更新或启用 Android System WebView，再重新打开应用。为保留本机行程，请勿卸载应用或清除数据。</p>
+    <small>WEB_START</small>
+  </div>
+</main></div>
+<dialog id="confirm"></dialog>
+<div id="toast" role="status"></div>
+<script src="startup.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

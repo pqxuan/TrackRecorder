@@ -1,0 +1,15 @@
+<resources>
+    <string name="webview_unavailable">无法启动记录页。请更新或启用 Android System WebView，再重新打开应用。为保留本机行程，请勿卸载应用或清除数据。\n\nWEB_START</string>
+    <string name="dash_income_on">收入已开启 · %1$s 全天已记录 %2$s</string>
+    <string name="dash_range">%1$s · %2$s · 保留 %3$s</string>
+    <string name="dash_range_invalid">%1$s · 请核对隐藏范围和 180 秒时长上限</string>
+    <string name="dash_resolution">%1$d × %2$d · %3$s</string>
+    <string name="dash_input_failed">无法读取该录像。请选择本机可播放的 MP4 重试。</string>
+    <string name="dash_position">%1$s / %2$s\n%3$s</string>
+    <string name="dash_alignment">%1$s · %2$s · 偏移 %3$s 秒</string>
+    <string name="dash_pending">需校准 · 请先应用输入时间</string>
+    <string name="cam_space">%1$s%2$s\n可用空间 %3$d MB</string>
+    <string name="order_title">%1$s · %2$s</string>
+    <string name="order_handle">%1$s · %2$s\n仅停车后操作 · 收起</string>
+    <string name="order_saved">已保存 %1$s %2$s%3$s。下一次将补入此单。</string>
+</resources>

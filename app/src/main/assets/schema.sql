@@ -1,0 +1,14 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE trips(
+ id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('recording','paused','interrupted','saved')),
+ started INTEGER NOT NULL, updated INTEGER NOT NULL, last INTEGER,
+ elapsed INTEGER NOT NULL DEFAULT 0, base INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL DEFAULT 0,
+ meters REAL NOT NULL DEFAULT 0, count INTEGER NOT NULL DEFAULT 0, gaps INTEGER NOT NULL DEFAULT 0,
+ pending TEXT, deleted INTEGER, options TEXT NOT NULL DEFAULT '{}', job TEXT DEFAULT '', reason TEXT DEFAULT ''
+);
+CREATE UNIQUE INDEX single_active ON trips((1)) WHERE state!='saved';
+CREATE TABLE points(
+ trip TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE, seq INTEGER NOT NULL,
+ lat REAL NOT NULL, lon REAL NOT NULL, t INTEGER NOT NULL, v REAL, a REAL, h REAL, cut TEXT,
+ PRIMARY KEY(trip,seq)
+) WITHOUT ROWID;
