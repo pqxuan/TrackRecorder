@@ -38,8 +38,6 @@ public final class DashActivity extends Activity {
     private TextView clock,status,source;
     private Button play,choose,recordingBanner;
     private long nextStatus;
-    private CheckBox income,incomePlacement;
-    private TextView incomeStatus;
     private SeekBar seek;
     private EditText entry;
     private Uri clip;
@@ -92,34 +90,6 @@ public final class DashActivity extends Activity {
         check.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));check.setChecked(selected);
         check.setOnCheckedChangeListener((button,yes)->{set.accept(yes);overlay.invalidate();});
         controls.addView(check);return check;
-    }
-    private void clearIncome(){
-        if(income!=null){
-            boolean baked=hud.has(OriginalMarks.INCOME);
-            income.setChecked(false);income.setEnabled(!baked);
-            incomePlacement.setEnabled(!baked);
-            incomeStatus.setText(baked?"原片已含收入，无法移除":"收入已关闭 · 导出不含收入");
-        }
-        hud.incomeDay=null;hud.incomeValue=null;
-    }
-    private void showIncome(boolean enabled){
-        hud.incomeDay=null;hud.incomeValue=null;
-        if(hud.has(OriginalMarks.INCOME)){incomeStatus.setText("原片已含收入，无法移除");return;}
-        incomeStatus.setText("收入已关闭 · 导出不含收入");
-        if(!enabled)return;
-        if(!aligned||clip==null){
-            clearIncome();note("请先确认录像时间对齐");return;
-        }
-        String day=DashTrack.local(base).substring(0,10);
-        try{
-            Long amount=app.orders.dayCents(day);
-            if(amount==null){clearIncome();note(day+" 暂无记录");return;}
-            hud.incomeDay=day;
-            hud.incomeValue=String.format(Locale.ROOT,"¥%d.%02d",amount/100,amount%100);
-            incomeStatus.setText(getString(R.string.dash_income_on,day,hud.incomeValue));
-        }catch(RuntimeException ex){
-            clearIncome();note("暂时无法读取收入，已关闭显示");
-        }
     }
     private static final int SAVE_COPY=41;
     private int from,to;
@@ -310,7 +280,7 @@ public final class DashActivity extends Activity {
         if(plan.ms<1000){note("至少需要保留 1 秒");return;}
         if(!track.overlaps(base+from,to-from)){note("导出时段与 GPS 无交集");return;}
         String summary=fusionLabel()+(movieInset()?" · 含完整地图画面与地名":"")+"\n"+rangeText.getText()+"\n"+(hideFrom<0?"":hiddenText.getText()+"\n")+
-            (incomeStatus==null?"":incomeStatus.getText()+"\n")+"静音 MP4 · 请检查门牌、地标及画面自带的文字";
+            "静音 MP4 · 请检查门牌、地标及画面自带的文字";
         new android.app.AlertDialog.Builder(this).setTitle("确认生成本机预览？").setMessage(summary)
             .setNegativeButton("返回检查",null).setPositiveButton("开始合成",(d,b)->encode(plan,summary)).show();
     }
@@ -404,7 +374,7 @@ public final class DashActivity extends Activity {
                     java.nio.file.Files.copy(file.toPath(),stream);
                 }
                 app.events.add("export","FILE_SAVED",clipId,0);
-                main.post(()->{if(!isDestroyed()){clearIncome();note("已另存静音 MP4");}});
+                main.post(()->{if(!isDestroyed()){note("已另存静音 MP4");}});
             }catch(Exception ex){
                 app.events.add("export","FILE_FAIL",clipId,0);
                 main.post(()->{failure("另存失败，请检查可用空间与目录权限","FILE_FAIL");});
@@ -455,12 +425,6 @@ public final class DashActivity extends Activity {
             });
         });
         label(controls,"按最近至少 200 米的连续轨迹估算平均坡度。定位精度不足、停车、断段或高度波动过大时隐藏。",13,muted);
-        if(!app.rides())return;
-        label(controls,"收入",18,ink);
-        incomeStatus=label(controls,"收入已关闭 · 导出不含收入",14,accent);
-        income=option("显示录像首日已记录收入",false,this::showIncome);
-        incomePlacement=option("将收入移至右上方",false,v->hud.incomeRight=v);
-        label(controls,"按首帧本地日期显示全天汇总，跨午夜也保持该日期。订单没有完成时刻，金额不会随播放增长。",13,muted);
     }
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
@@ -552,7 +516,7 @@ public final class DashActivity extends Activity {
             public void afterTextChanged(android.text.Editable value){
                 if(player==null)return;
                 if(!value.toString().equals(DashTrack.local(base))){
-                    aligned=false;clearIncome();
+                    aligned=false;
                 }
                 refresh();
             }
@@ -694,7 +658,7 @@ public final class DashActivity extends Activity {
         stampNote.setVisibility(marks!=0?View.VISIBLE:View.GONE);
         navigation.setVisibility(View.GONE);
         play.setText("播放");
-        video.stopPlayback();player=null;clip=null;aligned=false;clearIncome();overlay.invalidate();duration=position=from=to=0;hideFrom=hideTo=-1;sharePlan=null;sharedTrack=null;rangeText.setText("读取中…");
+        video.stopPlayback();player=null;clip=null;aligned=false;overlay.invalidate();duration=position=from=to=0;hideFrom=hideTo=-1;sharePlan=null;sharedTrack=null;rangeText.setText("读取中…");
         seek.setEnabled(false);seek.setProgress(0);choose.setEnabled(false);
         source.setText("正在读取录像…");clock.setText("");status.setText("需校准");entry.setText("");
         io.execute(()->inspect(uri,started,match));
@@ -730,7 +694,7 @@ public final class DashActivity extends Activity {
     }
     private void fail(){
         if(isDestroyed())return;
-        choose.setEnabled(true);player=null;clip=null;aligned=false;clearIncome();overlay.invalidate();
+        choose.setEnabled(true);player=null;clip=null;aligned=false;overlay.invalidate();
         seek.setEnabled(false);clock.setText("");status.setText("需校准");
         showSegments();source.setText(R.string.dash_input_failed);
         app.events.add("export","CLIP_INPUT_FAIL",clipId,0);
@@ -755,7 +719,7 @@ public final class DashActivity extends Activity {
     }
     private void change(long value){
         if(player==null){note("请先选择录像");return;}
-        pause();aligned=false;clearIncome();base=value;entry.setText(DashTrack.local(base));describeRange();refresh();
+        pause();aligned=false;base=value;entry.setText(DashTrack.local(base));describeRange();refresh();
     }
     private void confirmAlignment(){
         pause();

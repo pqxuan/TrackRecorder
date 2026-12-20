@@ -2,7 +2,7 @@ import {clock,formatKm,cuts} from './track.js';
 
 const paths={
  expand:'M9 4H4v5M15 4h5v5M4 15v5h5M15 20h5v-5',
- receipt:"M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6M9 12h6",plus:"M12 5v14M5 12h14",
+ plus:"M12 5v14M5 12h14",
  pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
  road:'M6 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM18 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM9 7h7a2.5 2.5 0 0 1 0 5H8a2.5 2.5 0 0 0 0 5h7',
  target:'M12 1v4m0 14v4M1 12h4m14 0h4M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
@@ -30,14 +30,14 @@ export const offline=s=>s.online?'':'<p class="line caption">'+icon('offline')+'
 export const tag=(label,symbol='')=>'<span class="tag">'+icon(symbol)+label+'</span>';
 export const tabs=(key,items,selected)=>'<div class="switcher">'+Object.entries(items).map(([k,v])=>btn(key+':'+k,v,String(selected)===k?'selected':'')).join('')+'</div>';
 export const metrics=t=>'<div class="stats"><div><span>累计里程</span><b>'+formatKm(t?.meters||0)+'<em>公里</em></b></div><div><span>有效记录时长</span><b id="elapsed">'+clock(t?.elapsed||0)+'</b></div></div>';
-export function shell(page,title,active,body,tools='',foot='',rides=true){
-  const root=['home','trips','orders'].includes(page);
+export function shell(page,title,active,body,tools='',foot=''){
+  const root=['home','trips'].includes(page);
   let banner='';
   if(active)banner=btn('home','<span class="line">'+icon({recording:'record',paused:'pause',interrupted:'alert'}[active.state])+
     names[active.state]+'</span>'+(page==='home'?'<span>'+time(active.started)+' 开始</span>':'返回记录页 '+icon('next')),'banner '+active.state);
   return '<header class="'+(root?'':'sub')+'">'+(root?'':ib('back','返回','back'))+'<h1>'+title+'</h1>'+tools+
     (root?ib('settings','设置','settings'):'')+'</header>'+banner+'<main class="'+page+'">'+body+'</main>'+foot+
-    (root?'<nav>'+(rides?['home','trips','orders']:['home','trips']).map((k,i)=>btn(k,'<span>'+icon(['record','road','receipt'][i])+'</span>'+['记录','行程','订单'][i],page===k?'selected':'')).join('')+'</nav>':'');
+    (root?'<nav>'+['home','trips'].map((k,i)=>btn(k,'<span>'+icon(['record','road'][i])+'</span>'+['记录','行程'][i],page===k?'selected':'')).join('')+'</nav>':'');
 }
 export function atlas(has,empty,live=false){
   return '<div class="atlas">'+(has?'<canvas id="map" width="720" height="720"></canvas><span id="mapHint" class="tag" hidden></span>'+

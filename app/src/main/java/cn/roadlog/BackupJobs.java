@@ -22,7 +22,7 @@ final class BackupJobs {
         io.execute(()->{if(stage!=null){stage.close();stage=null;}});
     }
     private String inspect(Uri uri)throws Exception{
-        BackupStage candidate=new BackupStage(activity,app.db,app.orders);
+        BackupStage candidate=new BackupStage(activity,app.db);
         try(InputStream stream=activity.getContentResolver().openInputStream(uri)){
             if(stream==null)throw new IOException();
             candidate.read(stream);
@@ -38,7 +38,7 @@ final class BackupJobs {
     volatile String savedName="";
     BackupJobs(MainActivity activity,RoadApp app,ExecutorService io){
         this.activity=activity;this.app=app;this.io=io;
-        store=new BackupStore(app.db,app.orders);
+        store=new BackupStore(app.db);
     }
     void choose(int request){
         activity.runOnUiThread(()->{
@@ -48,7 +48,7 @@ final class BackupJobs {
                     discard();
                     pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
                 }else pick=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"轨迹备份-"+
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"轨迹备份-精简版-"+
                         LocalDateTime.now().format(DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss",Locale.ROOT))+".roadlog");
                 activity.startActivityForResult(pick,request);
             }catch(RuntimeException unavailable){app.events.add("export","BACKUP_OPEN_FAIL",null,0);activity.event("BACKUP_OPEN_FAIL");}
@@ -74,11 +74,11 @@ final class BackupJobs {
             return "BACKUP_SAVED";
         },"BACKUP_WRITE_FAIL");
     }
-    void restore(boolean similar){
+    void restore(){
         run(()->{
             if(stage==null||preview==null)throw new IOException();
             try{
-                stage.restore(similar);
+                stage.restore();
                 return "BACKUP_RESTORED";
             }finally{
                 stage.close();stage=null;preview=null;

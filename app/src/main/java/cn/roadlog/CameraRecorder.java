@@ -26,7 +26,6 @@ public final class CameraRecorder extends Service {
     private Surface surface,encoder;
     private CameraCrop crop;
     private DashHud stamp;
-    private OriginalMarks.Income income;
     private int mode;
     private CameraProfiles.Profile profile;
     private LensChoice lens;
@@ -70,7 +69,6 @@ public final class CameraRecorder extends Service {
         trip=intent.getStringExtra("trip");
         gps=app.request;
         mode=app.cameraLink.stampMode();
-        income=app.nextIncome.take(app.rides(),mode,DashTrack.local(System.currentTimeMillis()).substring(0,10));
         try{
             getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL,"行车录像",NotificationManager.IMPORTANCE_LOW));
@@ -131,10 +129,6 @@ public final class CameraRecorder extends Service {
             try{
                 stamp=HudEditor.live(this);
                 stamp.forRecording(mode);
-                if(income!=null&&app.rides()){
-                    stamp.incomeDay=income.day;stamp.incomeValue=income.value;
-                }
-                income=null;
                 crop=new CameraCrop();
                 surface=crop.setup(encoder,size,frame,profile.pace()?profile.fps:0,io,app,stamp,realtime,
                     ()->finishVideo("横版画面处理失败，请降低录像规格后重试"));

@@ -124,34 +124,12 @@ main.home>.homeScroll{flex:1 1 auto;min-height:96px;overflow:auto;display:flex;f
 .foot{max-height:42vh;overflow:auto;flex-shrink:0}
 @media(max-height:440px){.foot{max-height:36vh}}
 nav button{width:auto;flex:1;min-width:0}
-.orderFields input,.dayPicker input{display:block;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--muted);
+.logFields input,.dayPicker input{display:block;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--muted);
  border-radius:14px;padding:12px 14px;font-size:1.08rem;min-height:50px;outline-color:var(--primary)}
-.orderFields{grid-template-columns:minmax(0,1fr)}.orderFields input{margin-top:6px;width:100%}
-.orderFields label{font-size:.9rem;color:var(--dim)}.dayPicker input{flex:1}
-#orderError:empty{display:none}.income{background:var(--soft);color:var(--on-soft)}
-.income strong{display:block;font-size:clamp(1.8rem,8vw,2.6rem);font-weight:600;overflow-wrap:anywhere}
-.income .row{border-top:1px solid var(--muted);padding-top:12px;font-size:.9rem}
-.orders .trip+.trip{margin-top:7px}
-.scope b{text-align:center;font-size:.94rem}.scope button{flex-shrink:0}.income .row b,.breakdown small{display:block}
-.income .row b{font-size:1.08rem;overflow-wrap:anywhere}.breakdown .row+.row{border-top:1px solid var(--line);padding-top:10px}
+.logFields{grid-template-columns:minmax(0,1fr)}.logFields input{margin-top:6px;width:100%}
+.dayPicker input{flex:1}
 .segmentMap{display:block;width:100%;height:clamp(120px,22vh,230px);border-radius:16px;background:var(--layer)}
-.mileSegment .card .row:first-child{margin-top:-9px;gap:4px}
-.mileSegment .card .row:first-child button{padding:8px 10px}
-.mileSegment .card .row:first-child h2{font-size:1.04rem}
-#mileWhen{max-width:100%;padding-inline:8px;font-size:1rem}
-.mileSegment .actions button{padding:10px;border-radius:18px}
-.mileSegment .actions small{display:block;color:inherit;font-weight:400}
-.mileSegment input{display:block}.mileSegment input+.row{margin-top:-6px}
 #mileNow{font-size:.97rem;text-align:center}
-.segmentSource{font-size:.94rem}.segmentSource small{display:block;margin-top:3px}
-.segmentSource .grow{min-width:min(100%,140px)}
-@media(orientation:landscape) and (max-height:540px){
- .mileSegment>.card:first-of-type{display:grid;grid-template-columns:42% minmax(0,1fr);gap:6px 16px;align-items:center;padding:12px}
- .mileSegment>.card:first-of-type>*{margin:0}
- .mileSegment .segmentMap{grid-row:2/6;grid-column:1;height:100%}
- .mileSegment>.card:first-of-type>.row:first-child{grid-row:1;grid-column:1;margin:0}
- .mileSegment>.card:first-of-type>.row:not(:first-child),.mileSegment>.card:first-of-type>.actions,.mileSegment input{grid-column:2}
-}
 
 .logs .switcher button{flex-basis:46px;min-height:48px;padding-inline:3px;gap:0}
 .logs summary small{display:block;margin-top:4px}
@@ -202,9 +180,6 @@ nav button{width:auto;flex:1;min-width:0}
 .styleFields .row label{padding-block:10px}
 .styleFields output{float:right;color:var(--primary);font-weight:700}
 
-.rideSwitch{display:flex;flex:none;align-items:center;background:var(--muted);border-radius:24px;width:49px;height:28px;padding:4px}
-.rideSwitch:after{content:"";width:20px;height:20px;border-radius:50%;background:var(--surface)}
-[aria-checked=true]>.rideSwitch{background:var(--primary);justify-content:flex-end}
 
 .themeList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .themeList[hidden]{display:none}

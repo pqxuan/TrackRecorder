@@ -16,11 +16,10 @@ final class DashHud {
         return (clock?OriginalMarks.TIME:0)|(compass?OriginalMarks.COMPASS:0)|
             (speed?OriginalMarks.SPEED:0)|(mileage?OriginalMarks.DISTANCE:0)|
             (route?OriginalMarks.MAP:0)|(altitude?OriginalMarks.ALTITUDE:0)|
-            (grade?OriginalMarks.GRADE:0)|(caption.isEmpty()?0:OriginalMarks.CAPTION)|
-            (incomeValue==null?0:OriginalMarks.INCOME);
+            (grade?OriginalMarks.GRADE:0)|(caption.isEmpty()?0:OriginalMarks.CAPTION);
     }
     void forRecording(int mode){
-        baked=0;incomeDay=null;incomeValue=null;incomeRight=false;
+        baked=0;
         int keep=OriginalMarks.select(mode,fields());
         clock=true;
         compass=(keep&OriginalMarks.COMPASS)!=0;
@@ -36,8 +35,6 @@ final class DashHud {
     String caption="";
     private int plate;
     boolean compass=true,route=true,speed=true,mileage=true,clock,altitude,grade,raiseMap,raiseSpeed;
-    String incomeDay,incomeValue;
-    boolean incomeRight;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private final Typeface numbers=Typeface.create("sans-serif",Typeface.BOLD_ITALIC);
@@ -47,7 +44,6 @@ final class DashHud {
         out.style=style;out.compassStyle=compassStyle;out.accent=accent;out.size=size;out.opacity=opacity;out.caption=caption;
         out.compass=compass;out.speed=speed;out.route=route;out.mileage=mileage;out.clock=clock;out.altitude=altitude;out.grade=grade;
         out.raiseMap=raiseMap;out.raiseSpeed=raiseSpeed;
-        out.incomeDay=incomeDay;out.incomeValue=incomeValue;out.incomeRight=incomeRight;
         return out;
     }
     private void fill(int color){paint.setStyle(Paint.Style.FILL);paint.setColor(color);}
@@ -234,7 +230,6 @@ final class DashHud {
         if(scale<=0)return;
         c.save();c.scale(scale,scale);
         float w=width/scale,h=height/scale,margin=36,r=106;
-        String incomeValue=has(OriginalMarks.INCOME)?null:this.incomeValue;
         boolean stamped=has(OriginalMarks.COMPASS);
         boolean compass=this.compass&&!stamped;
         boolean clock=this.clock&&!has(OriginalMarks.TIME);
@@ -271,17 +266,16 @@ final class DashHud {
         }
         // Reserve a separate column for the compass. Fit the entire top group above
         // raised bottom instruments, including in narrow side-by-side fusion layouts.
-        boolean left=!has(OriginalMarks.TIME)&&w>=h&&(incomeValue==null||incomeRight)&&bottom-r-98>=235;
+        boolean left=!has(OriginalMarks.TIME)&&w>=h&&bottom-r-98>=235;
         float right=w-margin;
-        if(compass||stamped||incomeValue!=null){
-            boolean rightIncome=incomeValue!=null&&incomeRight;
-            left=rightIncome;
-            float leftWidth=Math.max(clock||has(OriginalMarks.TIME)?333:0,incomeValue!=null&&!rightIncome?270:left?245:0);
-            float second=rightIncome?270:altitude||grade?245:0;
+        if(compass||stamped){
+            left=false;
+            float leftWidth=clock||has(OriginalMarks.TIME)?333:0;
+            float second=altitude||grade?245:0;
             float required=margin*2+leftWidth+(second>0?second+15:0)+(compass&&!joined?156:0);
             float ceiling=mini?bottom-(raiseMap?lift:0)-r-(mileage?98:0):h;
             if(speed)ceiling=Math.min(ceiling,bottom-(raiseSpeed?h*.16f:0)-r);
-            float topScale=Math.min(1,Math.min(topWidth/required,(ceiling-10)/(left&&grade?227:196)));
+            float topScale=Math.min(1,Math.min(topWidth/required,(ceiling-10)/196));
             c.scale(topScale,topScale);
             right=topWidth/topScale-margin;
             if(compass&&!joined){
@@ -295,23 +289,17 @@ final class DashHud {
             text(c,DashTrack.local(clockTime).substring(0,19),margin+166,margin+35,27,WHITE,false);
             paint.clearShadowLayer();
         }
-        if(incomeValue!=null){
-            float x=incomeRight?right-270:margin,y=margin+65;
-            fill(plate);c.drawRoundRect(x,y,x+270,y+91,18,18,paint);
-            text(c,incomeDay+" 已记录",x+135,y+30,23,FAINT,false);
-            text(c,incomeValue,x+135,y+72,incomeValue.length()>11?26:36,WHITE,true);
-        }
         if(grade&&p!=null){
             double value=line.grade(index);
             if(Double.isFinite(value)){
-                float y=left?margin+139:margin+(incomeValue!=null&&incomeRight?(altitude?236:171):altitude?65:0);
+                float y=left?margin+139:margin+(altitude?65:0);
                 float x=left?margin:right-245;
                 fill(plate);c.drawRoundRect(x,y,x+245,y+52,16,16,paint);
                 text(c,String.format(Locale.ROOT,"估算坡度 %.1f%%",value),x+122,y+35,24,WHITE,false);
             }
         }
         if(altitude&&p!=null&&Double.isFinite(p.h)){
-            float x=left?margin:right-200,y=left?margin+72:incomeValue!=null&&incomeRight?margin+171:margin;
+            float x=left?margin:right-200,y=left?margin+72:margin;
             fill(plate);c.drawRoundRect(x,y,x+200,y+52,16,16,paint);
             text(c,"海拔 "+Math.round(p.h)+" m",x+100,y+35,24,WHITE,false);
         }

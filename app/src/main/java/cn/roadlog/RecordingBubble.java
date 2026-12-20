@@ -7,7 +7,7 @@ import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 
-/** Status only. No screen capture or order data. */
+/** Status only. No screen capture. */
 final class RecordingBubble {
     private static RoadApp owner(Context context){return (RoadApp)context.getApplicationContext();}
     private final Context context;

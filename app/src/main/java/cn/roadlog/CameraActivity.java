@@ -18,7 +18,7 @@ public final class CameraActivity extends Activity {
     private LinearLayout library;
     private Button toggle,bubbleButton,lens,spec;
     private Switch link;
-    private Button watermark,editMarks,income;
+    private Button watermark,editMarks;
     private File pending;
     private boolean previous;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -90,7 +90,6 @@ public final class CameraActivity extends Activity {
                 .setSingleChoiceItems(OriginalMarks.MODES,app.cameraLink.stampMode(),(d,which)->{
                     if(!app.cameraRunning){
                         app.cameraLink.stampMode(which);
-                        if(which!=OriginalMarks.CUSTOM)app.nextIncome.set(null);
                     }
                     d.dismiss();refreshToggle();
                 }).setNegativeButton("取消",null).show();
@@ -99,7 +98,6 @@ public final class CameraActivity extends Activity {
             refreshToggle();message("已保存 · "+HudEditor.STYLES[h.style]);
         }));
         text(body,"新录像始终显示拍摄日期和时间。选择全部已选水印后，可自定义车速、里程、小地图、指南针、海拔、坡度和文字。请同步记录轨迹以获取数据。水印在开始录像时固定，写入后无法移除。",14);
-        income=button(body,"",this::incomeForNext);
         bubbleButton=button(body,"显示记录状态浮窗",this::toggleBubble);
         text(body,"浮窗只显示 GPS 和录像状态。拖动移位，长按关闭。",14);
         button(body,"返回轨迹记录",this::finish);
@@ -126,27 +124,6 @@ public final class CameraActivity extends Activity {
                 android.net.Uri.parse("package:"+getPackageName())),3);
         }catch(RuntimeException e){message("请在系统设置允许显示悬浮窗");}
     }
-    private void incomeForNext(){
-        if(app.cameraRunning||!app.rides()||app.cameraLink.stampMode()!=OriginalMarks.CUSTOM)return;
-        String today=DashTrack.local(System.currentTimeMillis()).substring(0,10);
-        if(app.nextIncome.armed(today)){
-            app.nextIncome.set(null);refreshToggle();return;
-        }
-        if(app.moving()){message("请停车后设置");return;}
-        Long amount;
-        try{amount=app.orders.dayCents(today);}
-        catch(RuntimeException e){message("暂时无法读取收入");return;}
-        if(amount==null){message("今日还没有已记录的收入");return;}
-        var value=new OriginalMarks.Income(today,amount);
-        new AlertDialog.Builder(this).setTitle("将这笔汇总永久写入原片？")
-            .setMessage(today+" 已记录 "+value.value+"\n仅用于今天下一次开始的录像，含联动启动和连续分段。金额固定为此处显示的数值，暂停后继续需重新确认。分享原片也会显示收入。")
-            .setNegativeButton("取消",null).setPositiveButton("仅下次写入",(d,i)->{
-                if(!app.cameraRunning&&value.valid(app.rides(),app.cameraLink.stampMode(),
-                        DashTrack.local(System.currentTimeMillis()).substring(0,10))){
-                    app.nextIncome.set(value);refreshToggle();
-                }
-            }).show();
-    }
     private void configure(boolean lenses){
         if(app.cameraRunning)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
@@ -161,11 +138,6 @@ public final class CameraActivity extends Activity {
         link.setChecked(linked);
         watermark.setText(getString(R.string.cam_stamp,OriginalMarks.MODES[app.cameraLink.stampMode()]));
         watermark.setEnabled(!app.cameraRunning);editMarks.setEnabled(!app.cameraRunning);
-        income.setVisibility(app.rides()&&app.cameraLink.stampMode()==OriginalMarks.CUSTOM?View.VISIBLE:View.GONE);
-        income.setEnabled(!app.cameraRunning);
-        DashHud active=app.activeStamp;
-        income.setText(app.cameraRunning?(active!=null&&active.incomeValue!=null?"本次录像已写入收入":"本次录像不含收入"):
-            app.nextIncome.armed(DashTrack.local(System.currentTimeMillis()).substring(0,10))?"下次写入收入 · 已确认，点按取消":"下次写入当日收入 · 关闭");
         boolean wait=linked&&!app.cameraRunning&&app.request==null;
         toggle.setEnabled(!wait);
         toggle.setAlpha(wait?.55f:1f);

@@ -1,42 +1,13 @@
 import {compass,reading} from './compass.js';
 import {liveShape} from './overview.js';
 import {movieStyle,switchStyle,reusable,themes} from './movie-style.js';
-import {editor,selection,retained,privacyPanel,copyPanel} from './privacy.js';
+import {moveCursor,editor,selection,retained,privacyPanel,copyPanel} from './privacy.js';
 let crop,copy,media=[];
-import {locateSecond,localSecond,timeField,segmentTrips,readLine,measure,newSegment,snapshot,segmentPanel,moveCursor,matchesDay} from './order-segment.js';
-let segment=null;
 import {automation,driveHint} from './automation.js';
 import {coverage,download,areaPanel,cachePanel} from './offline.js';
 let lastPlan,cacheJob,detailAspect=1;
 import {backupPanel,previewPanel} from './backup.js';
-let transfer='',backupMessage='',pendingBackup=null,includeSimilar=false;
-import {today,bounds,adjacent,orderRows,incomePanel,ledger,orderForm,decimal,money,distance,validDay,parseUnits} from './orders.js';
-let orderPage=0,incomeAnchor,incomeUnit='day';
-const drafts=new Map();
-let lastToday=today(),orderDay=lastToday,draft=null,orderList=[],initialOrder='',draftKey;
-function followToday(){
-  const now=today();
-  if(now===lastToday)return false;
-  const follow=orderDay===lastToday;
-  lastToday=now;
-  if(follow)orderDay=now;
-  return follow;
-}
-function editOrder(key,original){
-  draftKey=key;
-  initialOrder=JSON.stringify(original);
-  const previous=drafts.get(key);
-  draft=previous?.data||original;
-  if(previous&&original.id){
-    const base=JSON.parse(previous.initial);
-    for(const field of ['day','amount','km','estimate','expectedKm']){
-      if(draft[field]===base[field])draft[field]=original[field];
-    }
-    draft.meta=original.meta;
-  }
-  go('orderForm');
-  if(drafts.has(key))toast('已恢复未保存的草稿');
-}
+let transfer='',backupMessage='',pendingBackup=null;
 import {assess,report,qualityPanel,progressFor} from './quality.js';
 import {Track,xy,defaults,readGPX,writeGPX,formatKm,cuts,clock,clamp} from './track.js';
 import {camera,draw} from './scene.js';
@@ -107,14 +78,9 @@ function trouble(e){
   const key=messages[e.message]?e.message:'STORAGE_ERROR';
   showProblem(key);
 }
-const ridePages=new Set(['orders','income','periodOrders','orderForm','mileTrips','mileSegment']);
 function sync(){
   const network=s.online;
   s=call('status',{home:page==='home'&&!hidden});
-  if(s.rides===false){
-    history=history.filter(item=>!ridePages.has(item));
-    if(ridePages.has(page)){page='home';history=[]}
-  }
   if(network!==s.online)resetMaps();
   renderTime=performance.now();
   list=s.fault?[]:call('list');
@@ -207,38 +173,6 @@ function render(keep=false){
   switch(page){
     case 'home':title='记录';tools=btn('cameraOpen',s.filming?'录像中':s.cameraRunning?'相机启动':s.linked?'录像联动':'行车录像','tonal','video');body=home(s,active,dismiss,driveHint(s,!active&&list.some(t=>t.id===s.autoSaved)));break;
     case 'trips':title='行程';tools=ib('choose','导入 GPX','import');body=offline(s)+trips(list);break;
-    case 'orders':
-      followToday();title='订单';tools=btn('income','收入汇总','tonal');
-      orderList=call('orders',{from:orderDay,to:orderDay});
-      body=btn('capture','截图识单','outline full')+ledger(orderDay,orderList);
-      foot='<div class="foot">'+btn('orderNew',drafts.has('new:'+orderDay)?'继续新增订单':'新增订单','primary full','plus')+'</div>';break;
-    case 'income':{
-      title='收入汇总';tools=btn('incomeNow','回到本期');
-      const rows=call('orderDays',bounds(incomeAnchor,incomeUnit));
-      body=incomePanel(incomeAnchor,incomeUnit,rows);
-      if(rows.length)foot='<div class="foot">'+btn('periodOrders','查看本期订单','primary full','receipt')+'</div>';
-      break;
-    }
-    case 'periodOrders':{
-      title='本期订单';
-      const range=bounds(incomeAnchor,incomeUnit);
-      const count=call('orderDays',range).reduce((sum,r)=>sum+r.count,0);
-      const last=Math.max(0,Math.ceil(count/50)-1);
-      orderPage=Math.min(last,Math.max(0,orderPage));
-      orderList=call('orders',{...range,page:orderPage});
-      body='<p class="caption">'+range.from+' 至 '+range.to+' · '+count+' 单</p>'+
-        (count?orderRows(orderList):'<div class="empty"><h2>暂无记录</h2></div>');
-      if(last)foot='<div class="foot row">'+(orderPage?btn('orderStep:-1','上一页'):'<span></span>')+
-        '<span>'+(orderPage+1)+' / '+(last+1)+'</span>'+(orderPage<last?btn('orderStep:1','下一页'):'<span></span>')+'</div>';
-      break;
-    }
-    case 'mileTrips':title='选择行程';body=segmentTrips(list,draft.day);break;
-    case 'mileSegment':title='选择订单路段';({body,foot}=segmentPanel(segment,active));break;
-    case 'orderForm':
-      title=draft.id?'编辑订单':'新增订单';body=orderForm(draft)+btn('discardOrder','放弃草稿','full danger');
-      body+='<p class="caption">返回时在本次运行中保留输入。重新打开同一天的新增页或同一笔订单即可继续。</p>';
-      if(draft.id)tools=ib('orderDelete','删除订单','trash','danger');
-      foot='<div class="foot">'+btn('orderSave','保存订单','primary full','check')+'</div>';break;
     case 'videos':
       title='本机视频';media=call('movieList');body=movieList(media);break;
     case 'trash':title='最近删除';body='<p class="caption">删除后保留 7 天，已生成的视频保留在「设置 → 本机视频」。</p>'+trips(call('list',{trash:true}),true);break;
@@ -246,8 +180,8 @@ function render(keep=false){
     case 'backupPreview':
       title='恢复预览';
       if(transfer){body='<div class="card"><h2>'+esc(transfer)+'</h2><progress class="full"></progress></div>';break}
-      body=previewPanel(pendingBackup,includeSimilar);
-      foot='<div class="foot">'+(pendingBackup.addTrips+pendingBackup.addOrders+(includeSimilar?pendingBackup.similar:0)>0?
+      body=previewPanel(pendingBackup);
+      foot='<div class="foot">'+(pendingBackup.addTrips>0?
         btn('backupRestore','确认恢复新增记录','primary full','import'):btn('back','无新增记录，返回','tonal full'))+'</div>';break;
     case 'backup':
       title='备份与迁移';
@@ -278,10 +212,9 @@ function render(keep=false){
       if(!busy)body+='<div id="cacheCoverage" aria-live="polite">'+coveragePanel()+'</div>';
       foot=cacheJob?'':footer();break;
   }
-  root.innerHTML=shell(page,title,active,body,tools,foot,s.rides!==false);
+  root.innerHTML=shell(page,title,active,body,tools,foot);
   if(page==='logs')refreshLogs();
   if(page==='crop')moveCursor(crop,crop.cursor,$);
-  if(page==='mileSegment')moveCursor(segment,segment.cursor,$);
   if(toolsOpen)root.querySelectorAll('[data-tools]').forEach(el=>el.open=toolsOpen.includes(el.dataset.tools));
   if(scroll)root.querySelector('main').scrollTop=scroll;
   if(homeScroll&&page==='home')root.querySelector('.homeScroll').scrollTop=homeScroll;
@@ -295,7 +228,7 @@ function render(keep=false){
 function go(dest){
   rememberPosition();
   if(dest==='export')pct=positions.get('export'+current.id)??pct;
-  if(['home','trips','orders'].includes(dest))history=[];
+  if(['home','trips'].includes(dest))history=[];
   else if(page!==dest)history.push(page);
   page=dest;pan=[0,0];sync();render();
 }
@@ -303,12 +236,6 @@ async function leave(action){
   if(cacheJob){cacheJob.stop=true;toast('正在停止下载，已缓存部分将保留');return}
   if(transfer){toast('请等待操作结束');return}
   if(page==='backupPreview'){call('backupDiscard');pendingBackup=null;backupMessage=''}
-  if(page==='mileSegment')segment=null;
-  if(draft&&(page==='orderForm'||(action!=='back'&&['mileTrips','mileSegment'].includes(page)))){
-    if(JSON.stringify(draft)!==initialOrder)drafts.set(draftKey,{data:draft,initial:initialOrder});
-    else drafts.delete(draftKey);
-    draft=null;
-  }
   if(busy){
     if(!await ask('中止导出？','离开后将中止本次生成，已保存的行程和设置会保留。','中止导出',true))return;
     cancelled=true;renderAbort?.abort();
@@ -434,10 +361,6 @@ root.addEventListener('change',e=>{
   if(['range','relief','pitch','dynamics','turnOffset'].includes(e.target.id)&&page==='export'&&!busy&&!cacheJob){
     $('cacheCoverage').innerHTML=coveragePanel();
   }
-  if(e.target.id==='ledgerDay'){
-    if(validDay(e.target.value)){orderDay=e.target.value;render()}
-    else e.target.value=orderDay;
-  }
 });
 root.addEventListener('input',e=>{
   if(page==='logs'){
@@ -472,11 +395,6 @@ root.addEventListener('input',e=>{
     stopPlay();call('options',{id:current.id,options:opts});paint();return;
   }
   if(page==='crop'&&e.target.id==='mileSeek'){moveCursor(crop,+e.target.value,$);return}
-  if(page==='mileSegment'&&e.target.id==='mileSeek'){moveCursor(segment,+e.target.value,$);return}
-  if(page==='orderForm'&&['day','amount','km','estimate','expectedKm'].includes(e.target.id)){
-    if(e.target.id==='km')delete draft.gps;
-    draft[e.target.id]=e.target.value;$('orderError').textContent='';return;
-  }
   stopPlay();
   if(e.target.id==='seek'){pct=e.target.value/10000;pan=[0,0]}
   else if(e.target.id==='range'){opts.range=e.target.value/100;call('options',{id:current.id,options:opts})}
@@ -577,153 +495,34 @@ async function action(k,arg){
   if(cacheJob&&k!=='cacheStop')return;
   if(transfer){toast('请等待操作结束');return}
   if(busy&&!['back','home','cancel'].includes(k))return;
-  if(s.rides===false&&(ridePages.has(k)||/^(order|income|mile|capture|discardOrder|today)/.test(k)))return;
   switch(k){
-    case 'rideMode':
-      call('rideMode',{on:s.rides===false});sync();render(true);
-      toast(s.rides===false?'纯记录模式 · 已保留原有订单':'网约车模式已开启');break;
-    case 'income':incomeAnchor=orderDay;go('income');break;
-    case 'periodOrders':orderPage=0;go(k);break;
-    case 'orderStep':orderPage+=+arg;render();break;
-    case 'incomeNow':incomeAnchor=today();render();break;
-    case 'incomeUnit':incomeUnit=arg;render();break;
-    case 'incomeStep':incomeAnchor=adjacent(incomeAnchor,incomeUnit,+arg);render();break;
-    case 'today':orderDay=lastToday=today();render();break;
-    case 'mileTrips':
-      if(!validDay(draft.day)){$('orderError').textContent='请选择有效的订单日期';$('day').focus();break}
-      go('mileTrips');break;
-    case 'mileTrip':{
-      sync();
-      const trip=list.find(t=>t.id===arg&&matchesDay(t,draft.day));
-      if(!trip){toast('行程状态已变化，请重新选择');break}
-      const ongoing=trip.state!=='saved'&&trip.id===liveId;
-      const line=ongoing?live.line:readLine(trip,from=>call('points',{id:arg,from}));
-      if(line.length<2){toast('有效定位点不足，请改选行程或手填里程');break}
-      segment=ongoing?snapshot(line,arg):newSegment(line);go('mileSegment');break;
-    }
-    case 'mileLatest':{
-      sync();
-      const next=segment.source===liveId?snapshot(live.line,liveId,segment):null;
-      if(!next){toast('行程已变化，请返回重新选择');break}
-      segment=next;render(true);break;
-    }
-    case 'mileTime':{
-      const {line,cursor}=segment;
-      let value=localSecond(line[cursor].t),problem='';
-      const span='可选范围为 '+stamp(line[0].t)+' 至 '+stamp(line[line.length-1].t)+'。只移动到附近的定位点，不改起止标记。';
-      while(await ask('按时间查找定位点',problem||span,'查找',false,timeField(value))){
-        if(page!=='mileSegment')break;
-        value=$('mileWhen').value;
-        const result=locateSecond(line,value);
-        if(result.error){problem=result.error;continue}
-        moveCursor(segment,result.index,$);
-        $('mileNow').scrollIntoView?.({block:'nearest'});
-        toast('已定位至 '+stamp(line[result.index].t));
-        break;
-      }
-      break;
-    }
-    case 'mileStep':moveCursor(segment,segment.cursor+(+arg),$);break;
-    case 'mileMark':
-      segment[arg]=segment.cursor;render(true);break;
-    case 'mileReset':segment.start=segment.end=null;render(true);break;
-    case 'mileApply':{
-      const {line,start,end}=segment,result=measure(line,start,end);
-      if(result.error)break;
-      const text=stamp(line[start].t)+' 至 '+stamp(line[end].t)+'，估算 '+distance(result.meters)+'。'+
-        (result.gaps?'已跳过 '+result.gaps+' 处断段。':'')+
-        (draft.km?'将替换当前填写的里程。':'')+'请确认已排除等单和空驶。返回订单页后仍需点保存。';
-      if(await ask('使用这段 GPS 里程？',text,'填入里程')){
-        draft.gps=true;draft.km=decimal(result.meters,3);
-        segment=null;history.pop();page=history.pop();sync();render();
-      }
-      break;
-    }
     case 'liveFull':call('previewFull');break;
     case 'liveMode':case 'liveWide':
       call('previewMode',{on:k==='liveWide'||arg==='video',wide:k==='liveWide'?!s.landscape:!!s.landscape});
       sync();render();break;
     case 'cameraOpen':call('cameraOpen');break;
-    case 'capture':call('capture',{day:orderDay});break;
-    case 'orderNew':
-      followToday();editOrder('new:'+orderDay,{day:orderDay,amount:'',km:'',estimate:'',expectedKm:''});break;
-    case 'discardOrder':
-      if(await ask('放弃未保存的更改？','已保存的订单不会被删除。','放弃',true)){
-        drafts.delete(draftKey);draft=null;await leave('back');
-      }
-      break;
-    case 'orderEdit':{
-      const row=orderList.find(r=>r.id===arg);
-      if(!row)return;
-      editOrder(row.id,{id:row.id,day:row.day,amount:row.cents==null?'':decimal(row.cents,2),
-        km:row.meters==null?'':decimal(row.meters,3),estimate:row.estimateCents==null?'':decimal(row.estimateCents,2),
-        expectedKm:row.estimateMeters==null?'':decimal(row.estimateMeters,3),meta:row.meta||{}});break;
-    }
-    case 'orderDelete':{
-      const row=orderList.find(r=>r.id===draft?.id);
-      if(!row)return;
-      if(await ask('永久删除这笔订单？',row.day+' · '+money(row.cents)+' · '+distance(row.meters)+
-        '。删除后无法恢复，GPS 行程仍会保留。','删除订单',true)){
-        call('orderDelete',{id:row.id});drafts.delete(draftKey);draft=null;await leave('back');toast('订单已删除');
-      }
-      break;
-    }
-    case 'orderSave':{
-      if(!draft)return;
-      const day=$('day').value,old=orderList.find(r=>r.id===draft.id);
-      if(draft.id){
-        const live=old&&call('orders',{from:old.day,to:old.day}).find(r=>r.id===draft.id);
-        if(!live||JSON.stringify(live)!==JSON.stringify(old)){toast('订单已变化，请返回重新打开');break}
-      }
-      const data={day,id:draft.id,meta:{...old?.meta}},changes=[];
-      let invalid=validDay(day)?null:['day','请选择有效的订单日期'],filled=false;
-      if(old&&old.day!==day)changes.push(old.day+' → '+day);
-      for(const [name,key,label,places] of [['amount','cents','实收',2],['km','meters','实际里程',3],
-        ['estimate','estimateCents','预估费用',2],['expectedKm','estimateMeters','预计里程',3]]){
-        const value=$(name).value.trim(),n=value?parseUnits(value,places):null;
-        if(value&&n==null&&!invalid)invalid=[name,places===2?'金额需为 0 至 999999.99 元，最多两位小数':'里程需为 0 至 99999.999 公里，最多三位小数'];
-        filled=filled||n!=null;data[key]=n;
-        if((old?.[key]??null)===n)continue;
-        const show=x=>x==null?'空':places===2?money(x):distance(x);
-        if(old)changes.push(label+' '+show(old[key])+' → '+show(n));
-        if(n==null)delete data.meta[key];
-        else data.meta[key]={label:key==='meters'&&draft.gps?'GPS选段':'手填',at:Date.now()};
-      }
-      if(!filled&&!invalid)invalid=['amount','请至少填写一项'];
-      if(invalid){$('orderError').textContent=invalid[1];$(invalid[0]).focus();toast(invalid[1]);return}
-      if(changes.length&&!await ask('确认修改订单？',changes.join('；'),'保存'))break;
-      if(draft.id)call('orderUpdate',{...data,expected:old});
-      else call('orderAdd',data);
-      drafts.delete(draftKey);draft=null;
-      if(history[history.length-1]==='periodOrders')await leave('back');
-      else {lastToday=today();orderDay=day;go('orders')}
-      toast('订单已保存至 '+day);break;
-    }
-    case 'back':case 'home':case 'trips':case 'orders':await leave(k);break;
+    case 'back':case 'home':case 'trips':await leave(k);break;
     case 'cancel':await leave('export');break;
     case 'backup':backupMessage='';go(k);break;
-    case 'includeSimilar':includeSimilar=!includeSimilar;render(true);break;
     case 'backupRestore':{
       if(!pendingBackup)return;
-      const n=pendingBackup.addOrders+(includeSimilar?pendingBackup.similar:0);
-      const text='新增 '+pendingBackup.addTrips+' 趟行程、'+pendingBackup.addPoints+' 个原始点、'+n+' 笔订单。保留所有本机记录。'+
-        (includeSimilar?'你选择了导入金额和里程相同的疑似重复订单，收入可能增加。':'疑似重复订单将跳过。');
+      const text='新增 '+pendingBackup.addTrips+' 趟行程、'+pendingBackup.addPoints+' 个原始点。保留所有本机记录。';
       if(await ask('将新记录写入本机？',text,'确认恢复')){
-        call('backupRestore',{similar:includeSimilar});transfer='正在恢复本机记录';render();
+        call('backupRestore');transfer='正在恢复本机记录';render();
       }
       break;
     }
     case 'backupRead':
       call('backupRead');transfer='正在读取并核对备份';render();break;
     case 'backupWrite':
-      if(await ask('导出未加密备份？','包含完整 GPS 和订单金额。请保存到可信目录，不要公开分享。','选择保存位置')){
+      if(await ask('导出未加密备份？','包含完整 GPS 轨迹及记录时间。请保存到可信目录，不要公开分享。','选择保存位置')){
         call('backupWrite');transfer='正在准备或写入备份';render();
       }
       break;
     case 'cacheStart':await saveMaps();break;
     case 'cacheStop':if(cacheJob){cacheJob.stop=true;toast('正在停止下载')}break;
     case 'cacheRemove':
-      if(await ask('清理此行程的离线地图？','共用底图保留。原始行程、订单和视频不会删除。','清理',true)){
+      if(await ask('清理此行程的离线地图？','共用底图保留。原始行程和视频不会删除。','清理',true)){
         call('cacheRemove',{id:arg});resetMaps();render(true);
       }break;
     case 'crop':{
@@ -897,8 +696,7 @@ function refresh(force=false){
     const before=JSON.stringify([s,active?.state,active?.count,active?.id]);
     sync();
     const change=JSON.stringify([s,active?.state,active?.count,active?.id]);
-    if(page==='orders'&&(followToday()||force))render();
-    else if((force||change!==before)&&['home','trips','settings','automation','mileTrips'].includes(page)&&!drag)render(true);
+    if((force||change!==before)&&['home','trips','settings','automation'].includes(page)&&!drag)render(true);
     else if(previousState!==active?.state||online!==s.online)render(true);
   }catch(e){trouble(e)}
 }
@@ -908,13 +706,12 @@ window.roadEvent=async key=>{
     if(key.startsWith('BACKUP_')){
       transfer='';backupMessage=messages[key]||'操作失败，请重试';
       if(key==='BACKUP_READY'){
-        includeSimilar=false;pendingBackup=call('backupPreview');
+        pendingBackup=call('backupPreview');
         if(pendingBackup){go('backupPreview');return}
       }
       if(page==='backupPreview'){
         if(key==='BACKUP_RESTORED'){
-          backupMessage+=' · 已新增 '+pendingBackup.addTrips+' 趟行程、'+
-            (pendingBackup.addOrders+(includeSimilar?pendingBackup.similar:0))+' 笔订单';
+          backupMessage+=' · 已新增 '+pendingBackup.addTrips+' 趟行程、'+pendingBackup.addPoints+' 个原始点';
         }
         call('backupDiscard');pendingBackup=null;page=history.pop()||'backup';
       }

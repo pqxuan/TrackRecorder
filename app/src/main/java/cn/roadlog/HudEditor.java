@@ -8,7 +8,7 @@ import android.view.*;
 import android.widget.*;
 import java.util.function.Consumer;
 
-/** Saved appearance is shared by live view and future exports. Never persist income or a location. */
+/** Saved appearance is shared by live view and future exports. Never persist a location. */
 final class HudEditor {
     static final String[] STYLES={"彩色表盘","数字卡片","竞速条"};
     static final String[] DIALS={"跟随仪表风格","精刻圆盘","极简刻度","竞速方框"};

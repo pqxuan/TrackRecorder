@@ -5,7 +5,6 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteStatement;
 import java.io.*;
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Scanner;
 import java.util.regex.Pattern;
@@ -15,21 +14,17 @@ import org.json.JSONObject;
 /** Parse logical rows into a new private database. Never open a user-provided file as SQLite. */
 final class BackupStage implements AutoCloseable {
     private static final Pattern ID=Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
-    private static final String[] TABLES={"trips","points","fix_sessions","orders"};
+    private static final String[] TABLES={"trips","points","fix_sessions"};
     private final Context context;
     private final File file;
     private final Trips trips;
-    private final Orders orders;
     private long created;
     private byte[] reviewed;
     private byte[] selection(SQLiteDatabase db){
         try{
             java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
-            for(String table:new String[]{"pickedTrips","pickedOrders","similarOrders"}){
-                digest.update((byte)0);
-                try(Cursor c=db.rawQuery("SELECT id FROM "+table+" ORDER BY id",null)){
-                    while(c.moveToNext())digest.update(c.getString(0).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
+            try(Cursor c=db.rawQuery("SELECT id FROM pickedTrips ORDER BY id",null)){
+                while(c.moveToNext())digest.update(c.getString(0).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
             return digest.digest();
         }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
@@ -37,8 +32,8 @@ final class BackupStage implements AutoCloseable {
     private String previousTrip;
     private long previousTime,sequence;
 
-    BackupStage(Context context,Trips trips,Orders orders)throws IOException{
-        this.context=context;this.trips=trips;this.orders=orders;
+    BackupStage(Context context,Trips trips)throws IOException{
+        this.context=context;this.trips=trips;
         file=File.createTempFile("migration-",".db",context.getCacheDir());
     }
     @Override public void close(){SQLiteDatabase.deleteDatabase(file);}
@@ -119,11 +114,6 @@ final class BackupStage implements AutoCloseable {
                 require((long)r[1]==0||(long)r[1]==1);
                 for(int i=2;i<=5;i++)require(r[i]==null||(long)r[i]>=0);
                 break;
-            case ORDERS:
-                Orders.validateMeta((String)r[6]);
-                String date=(String)r[1];
-                require(ID.matcher((String)r[0]).matches()&&date.length()==10&&LocalDate.parse(date).getYear()>=1000);
-                break;
         }
     }
     private static SQLiteStatement insert(SQLiteDatabase db,BackupFile.Table table){
@@ -159,7 +149,7 @@ final class BackupStage implements AutoCloseable {
             db.setForeignKeyConstraintsEnabled(true);
             db.beginTransaction();
             try{
-                trips.onCreate(db);orders.onCreate(db);
+                trips.onCreate(db);
                 parse(db,input);db.setTransactionSuccessful();
             }finally{db.endTransaction();}
         }
@@ -182,17 +172,13 @@ final class BackupStage implements AutoCloseable {
     private void attach(SQLiteDatabase db){
         db.setForeignKeyConstraintsEnabled(true);
         db.execSQL("ATTACH DATABASE ? AS routes",new Object[]{trips.getReadableDatabase().getPath()});
-        db.execSQL("ATTACH DATABASE ? AS ledger",new Object[]{orders.getReadableDatabase().getPath()});
     }
     private JSONObject plan(SQLiteDatabase db)throws IOException,JSONException{
         script(db,"backup-plan.sql");
-        JSONObject data=BackupStore.summary(db,db).put("created",created);
+        JSONObject data=BackupStore.summary(db).put("created",created);
         long addTrips=number(db,"SELECT count(*) FROM pickedTrips");
-        long addOrders=number(db,"SELECT count(*) FROM pickedOrders");
-        long similar=number(db,"SELECT count(*) FROM similarOrders");
-        return data.put("addTrips",addTrips).put("addOrders",addOrders).put("similar",similar)
+        return data.put("addTrips",addTrips)
             .put("skipTrips",data.getLong("trips")-addTrips)
-            .put("skipOrders",data.getLong("orders")-addOrders-similar)
             .put("addPoints",number(db,"SELECT coalesce(sum(count),0) FROM main.trips WHERE id IN (SELECT id FROM pickedTrips)"));
     }
     JSONObject preview()throws IOException,JSONException{
@@ -203,14 +189,13 @@ final class BackupStage implements AutoCloseable {
             return info;
         }
     }
-    void restore(boolean includeSimilar)throws IOException,JSONException{
+    void restore()throws IOException,JSONException{
         try(SQLiteDatabase db=SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READWRITE)){
             attach(db);
             db.beginTransactionNonExclusive();
             try{
                 plan(db);
                 if(reviewed==null||!Arrays.equals(reviewed,selection(db)))throw new IOException("BACKUP_CHANGED");
-                if(includeSimilar)db.execSQL("INSERT INTO pickedOrders SELECT id FROM similarOrders");
                 script(db,"backup-restore.sql");
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}

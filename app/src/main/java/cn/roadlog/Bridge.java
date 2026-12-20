@@ -39,7 +39,7 @@ public final class Bridge {
         boolean waiting=request!=null&&request.last<0;
         boolean valid=request!=null&&request.valid(now);
         CameraFeed feed=app.feed;
-        return new JSONObject().put("rides",app.rides()).put("cameraRunning",app.cameraRunning).put("linked",app.cameraLink.enabled()).put("filming",app.cameraSince>0)
+        return new JSONObject().put("cameraRunning",app.cameraRunning).put("linked",app.cameraLink.enabled()).put("filming",app.cameraSince>0)
             .put("preview",app.cameraLink.preview()).put("landscape",app.cameraLink.landscape())
             .put("cameraOverview",feed!=null&&HudEditor.needsOverview(app))
             .put("previewReady",feed!=null).put("previewAspect",feed==null?16.0/9:feed.aspect)
@@ -83,10 +83,7 @@ public final class Bridge {
     private Object perform(String action,JSONObject d) throws Exception{
         String id=d.optString("id");
         boolean copy=d.optBoolean("private");
-        if((action.startsWith("order")||"capture".equals(action))&&!app.rides())
-            throw new IllegalStateException("RIDES_DISABLED");
         switch(action){
-            case "rideMode":app.setRides(d.getBoolean("on"));break;
             case "course":{
                 CourseMonitor.Reading reading=activity.visible?app.direction():null;
                 if(reading==null)return JSONObject.NULL;
@@ -112,7 +109,7 @@ public final class Bridge {
             case "cacheEvict":app.maps.evict(d.getString("key"));break;
             case "cacheRemove":app.maps.remove(id);break;
             case "backupInfo":return activity.backups.store.summary().put("savedName",activity.backups.savedName);
-            case "backupRestore":activity.backups.restore(d.getBoolean("similar"));break;
+            case "backupRestore":activity.backups.restore();break;
             case "backupRead":activity.backups.choose(BackupJobs.READ);break;
             case "backupPreview":return activity.backups.preview;
             case "backupDiscard":activity.backups.discard();break;
@@ -174,14 +171,6 @@ public final class Bridge {
                 break;
             }
             case "cameraOpen":activity.launch(new Intent(activity,CameraActivity.class),0);break;
-            case "capture":
-                activity.launch(new Intent(activity,CaptureActivity.class).putExtra("day",d.getString("day")),0);
-                break;
-            case "orders":return app.orders.range(d.getString("from"),d.getString("to"),d.optInt("page",-1));
-            case "orderUpdate":app.orders.update(id,d);break;
-            case "orderDelete":app.orders.delete(id);break;
-            case "orderDays":return app.orders.daily(d.getString("from"),d.getString("to"));
-            case "orderAdd":return app.orders.add(d);
             case "sessions":return db.sessions(id);
             case "points":return db.points(id,d.getInt("from"));
             case "distance":db.distance(id,d.getDouble("meters"));break;

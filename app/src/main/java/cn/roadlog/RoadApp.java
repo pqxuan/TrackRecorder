@@ -20,14 +20,6 @@ public final class RoadApp extends Application {
         if(drive.reset())events.add("gps",reason,null,0);
     }
     Trips db;
-    Orders orders;
-    // Visibility only. Leave existing order data and backup semantics untouched.
-    boolean rides(){return getSharedPreferences("features",MODE_PRIVATE).getBoolean("rides",true);}
-    final OriginalMarks.NextIncome nextIncome=new OriginalMarks.NextIncome();
-    void setRides(boolean on){
-        if(!on)nextIncome.set(null);
-        getSharedPreferences("features",MODE_PRIVATE).edit().putBoolean("rides",on).apply();
-    }
     OfflineMaps maps;
     volatile DashTrack pendingTrack;
     Events events;
@@ -70,7 +62,6 @@ public final class RoadApp extends Application {
         File[] stages=getCacheDir().listFiles((d,name)->name.startsWith("migration-")&&name.contains(".db"));
         if(stages!=null)for(File file:stages)file.delete();
         db=new Trips(this,events);
-        orders=new Orders(this,"orders.db");
         maps=new OfflineMaps(this,"offline.db");
         copies=new CopyMovies(this);
         movies=new File(getFilesDir(),"movies");

@@ -1,7 +1,36 @@
 import {textLengths} from './movie-style.js';
 import {Track,clock,formatKm} from './track.js';
 import {btn,icon,stamp,scrub,warning} from './ui.js';
-import {path,newSegment} from './order-segment.js';
+
+// Geometry and cursor shared by the crop preview and its boundary controls.
+function newSegment(line){
+  let w=Infinity,e=-Infinity,n=Infinity,s=-Infinity;
+  for(const p of line){
+    w=Math.min(w,p.x);e=Math.max(e,p.x);n=Math.min(n,p.y);s=Math.max(s,p.y);
+  }
+  const scale=Math.min(286/Math.max(e-w,1e-10),106/Math.max(s-n,1e-10));
+  const plot=line.map(p=>[+(160+(p.x-(w+e)/2)*scale).toFixed(2),+(70+(p.y-(s+n)/2)*scale).toFixed(2)]);
+  return {line,plot,cursor:0,start:null,end:null};
+}
+function path(seg,from,to){
+  let d='';
+  for(let i=from;i<=to;i++){
+    const move=i===from||seg.line[i].cut;
+    if(!move&&String(seg.plot[i])===String(seg.plot[i-1]))continue;
+    d+=(move?'M':'L')+seg.plot[i];
+  }
+  return d;
+}
+export function moveCursor(seg,idx,find){
+  seg.cursor=Math.max(0,Math.min(idx,seg.line.length-1));
+  const [x,y]=seg.plot[seg.cursor],label=stamp(seg.line[seg.cursor].t);
+  const slider=find('mileSeek'),dot=find('mileDot');
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+  slider.value=seg.cursor;slider.setAttribute('aria-valuetext',label);
+  find('mileNow').textContent=label;
+  find('milePrev').disabled=seg.cursor===0;
+  find('mileNext').disabled=seg.cursor===seg.line.length-1;
+}
 
 export function editor(line,plan){
   const seg=newSegment(line);

@@ -11,8 +11,7 @@ final class BackupFile {
     enum Table {
         TRIPS("id,started,updated,last,elapsed,meters,count,gaps,options","SLLlLDLLS"),
         POINTS("trip,seq,lat,lon,t,v,a,h,cut,screenOff,saver,battery,plugged,temp,verticalAccuracy,bearing,turnProfile","SLDDLdddsllllldds"),
-        SESSIONS("trip,initial,since,firstMs,durationMs,tailMs,outcome","SLLlllS"),
-        ORDERS("id,day,cents,meters,estimateCents,estimateMeters,meta","SSlllls");
+        SESSIONS("trip,initial,since,firstMs,durationMs,tailMs,outcome","SLLlllS");
         final String columns,types;
         Table(String columns,String types){this.columns=columns;this.types=types;}
     }
@@ -51,6 +50,24 @@ final class BackupFile {
             out.writeByte(0);out.writeInt(count[0]);
         }
     }
+    // Full editions append an optional fourth record type. Skip its bytes in place,
+    // without allocating strings, passing rows to SQLite or copying them to future exports.
+    private static void skipExtra(DataInputStream in,int version)throws IOException{
+        String layout=version<3?"SSLL":"SSlllls";
+        for(int i=0;i<layout.length();i++){
+            char type=layout.charAt(i);
+            if(Character.isLowerCase(type)){
+                int present=in.readUnsignedByte();
+                check(present<=1);
+                if(present==0)continue;
+            }
+            if(type=='L'||type=='l')in.readLong();
+            else{
+                int size=in.readUnsignedShort();
+                check(size<=3072&&in.skipBytes(size)==size);
+            }
+        }
+    }
     static long read(InputStream stream,Consumer consumer)throws IOException{
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(stream,65536)))){
             String header=in.readUTF();
@@ -61,11 +78,12 @@ final class BackupFile {
             while(true){
                 int tag=in.readUnsignedByte();
                 if(tag==0)break;
-                check(tag<=TABLES.length&&tag>=last&&++count<=MAX_ROWS);
+                check(tag<=4&&tag>=last&&++count<=MAX_ROWS);
                 last=tag;
+                if(tag==4){skipExtra(in,version);continue;}
                 Table table=TABLES[tag-1];
                 Object[] row=new Object[table.types.length()];
-                String types=table==Table.ORDERS&&version<3?"SSLL":table.types;
+                String types=table.types;
                 int fields=table==Table.POINTS&&version<4?(version==1?14:15):types.length();
                 for(int i=0;i<fields;i++){
                     char type=types.charAt(i);

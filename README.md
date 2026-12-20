@@ -1,8 +1,16 @@
-# 轨迹记录仪 · TrackRecorder
+# 轨迹记录仪精简版 · TrackRecorder Lite
 
 在 Android 手机上记录一趟行程，沿时间轴回看走过的路，再把它做成地图动画，或把路线和仪表叠到行车录像上。已有带时间戳的 GPX 文件，也可以直接导入制片。
 
-**[下载 APK · 44.5 MB](https://github.com/pqxuan/TrackRecorder/releases/download/v0.19.3/TrackRecorder-0.19.3.apk)** · [v0.19.3 试用版说明](https://github.com/pqxuan/TrackRecorder/releases/tag/v0.19.3) · Android 8.0+ · [功能截图](#功能截图) · [从源码构建](#从源码构建) · [数据与隐私](#数据与隐私) · [许可与鸣谢](#许可与鸣谢)
+**[下载精简版 APK · 351 KiB](https://github.com/pqxuan/TrackRecorder/releases/download/v0.19.3-lite.1/TrackRecorder-Lite-0.19.3-lite.1.apk)** · [v0.19.3-lite.1 试用版说明](https://github.com/pqxuan/TrackRecorder/releases/tag/v0.19.3-lite.1) · Android 8.0+ · [功能截图](#功能截图) · [从源码构建](#从源码构建) · [数据与隐私](#数据与隐私) · [许可与鸣谢](#许可与鸣谢)
+
+## 精简版与原版共存
+
+精简版基于 [原版 v0.19.3](https://github.com/pqxuan/TrackRecorder/releases/tag/v0.19.3)，底栏保留「记录」和「行程」，移除网约车订单、收入统计、截图识别和离线识图模型。安装包共 359,278 字节，比原版缩小约 99.23%。需要订单功能可使用[原版](https://github.com/pqxuan/TrackRecorder/tree/main)。
+
+- **安装**　保留原版，安装精简版后打开蓝色图标「轨迹记录仪精简版」。包名为 `cn.roadlog.lite`。两个版本的权限、设置和本机数据相互独立，首次使用请单独授权。
+- **导入行程**　在原版导出备份，再到精简版「设置 → 备份与迁移 → 选择备份并预览」，核对后恢复。只导入已保存的行程、轨迹数据和地图视频设置，跳过订单。请保留原版完整备份，录像与成片需另存。两版不会自动同步。
+- **试拍**　使用一个版本录像时，请先结束另一个版本的录像，避免争用相机。
 
 > [!IMPORTANT]
 > **免责声明 · 设备兼容性**
@@ -11,7 +19,7 @@
 
 ## 功能截图
 
-以下截图来自 v0.18.4 的本地预览，使用模拟行程。点击图片可查看大图。
+以下截图来自原版 v0.18.4 的模拟行程，展示两个版本共有的功能。精简版底栏仅有「记录」和「行程」。
 
 ### 行车记录仪预览
 
@@ -68,7 +76,7 @@
 
 在「设置 → 行车录像」打开「记录轨迹时同步录像」。开始或继续记录会启动所选镜头，暂停或结束会保存当前片段。原片为横版静音视频。开启实时预览后，竖屏显示横版取景框，横屏等比铺满。
 
-从 v0.19.3 起，**新录像始终写入拍摄日期和时间，无法关闭**。时间取自手机系统，关闭预览或暂时没有 GPS 信号时也会写入。录制前请核对手机时间。
+**新录像始终写入拍摄日期和时间，无法关闭**。时间取自手机系统，关闭预览或暂时没有 GPS 信号时也会写入。录制前请核对手机时间。
 
 | 想要的效果 | 操作 |
 | --- | --- |
@@ -82,24 +90,23 @@
 
 - **长途记录**　在前台启动后可锁屏继续记录。厂商省电策略、定位遮挡、设备发热和剩余空间会影响连续记录。出发前请固定设备，停车后再操作。
 - **离线回放**　提前缓存沿线底图，在「设置 → 离线地图」管理空间。断网仍可记录 GPS 和导出 GPX。地图视频缺少瓦片时，需要联网补齐。
-- **可选订单簿**　在「订单 → 截图识单」选择截图，在设备上识别里程、预估金额和实际收入。核对后新建订单或补入当前单。关闭「设置 → 网约车模式」可隐藏订单页，已有订单会保留。
 
 ## 数据与隐私
 
-行程、订单、录像和诊断记录保存在设备上。应用在记录时还会保存部分电池、省电和息屏状态，用来分析记录质量。查看地图、缓存或制片时，OpenFreeMap 会收到缺失瓦片的请求。地形主题还会向 Amazon S3 请求 Mapzen 高程瓦片。请求范围可能透露大致位置。
+行程、录像和诊断记录保存在设备上。应用在记录时还会保存部分电池、省电和息屏状态，用来分析记录质量。查看地图、缓存或制片时，OpenFreeMap 会收到缺失瓦片的请求。地形主题还会向 Amazon S3 请求 Mapzen 高程瓦片。请求范围可能透露大致位置。
 
-- 已写入原片的水印无法单独移除。收入水印默认关闭，需在网约车模式下单独确认。确认时显示的当日汇总仅用于下一次启动的录像及其连续分段。分享前请检查画面中的路线、车牌和金额。
+- 已写入原片的水印无法单独移除。分享前请检查画面中的路线、车牌和自定义文字。
 - 分享地图视频前，可用「隐藏敏感路段」制作副本，再检查起终点、重复经过的位置和画面中的地标。裁剪不会修改原始行程或 GPX。
-- 原始 GPX 带精确坐标和时间。**备份文件未经加密**，可能含完整路线和收入。备份不含视频，换机或卸载前请另存需要的录像和成片。
-- 反馈问题请提供应用版本、Android 版本和复现步骤。请用模拟数据，并遮挡截图中的地址、订单号和车牌。
+- 原始 GPX 带精确坐标和时间。**备份文件未经加密**，可能含完整路线和记录时间。备份不含视频，换机或卸载前请另存需要的录像和成片。
+- 反馈问题请提供应用版本、Android 版本和复现步骤。请用模拟数据，并遮挡截图中的地址和车牌。
 
 ## 从源码构建
 
-准备 JDK 17、Android SDK Platform 36 和 Build-Tools 36.1.0。使用 Android Studio 打开仓库根目录，或将环境变量 `ANDROID_HOME` 指向 SDK 后运行以下命令。项目包含 Gradle 8.13 Wrapper，首次构建需联网下载依赖。
+准备 JDK 17、Android SDK Platform 36 和 Build-Tools 36.1.0。使用 Android Studio 打开 `lite` 分支的项目根目录，或将环境变量 `ANDROID_HOME` 指向 SDK 后运行以下命令。项目包含 Gradle 8.13 Wrapper，首次构建需联网下载依赖。
 
 ```sh
-git clone https://github.com/pqxuan/TrackRecorder.git
-cd TrackRecorder
+git clone --branch lite --single-branch https://github.com/pqxuan/TrackRecorder.git TrackRecorder-Lite
+cd TrackRecorder-Lite
 ./gradlew :app:assembleDebug
 ```
 
@@ -107,9 +114,9 @@ Windows 使用 `gradlew.bat :app:assembleDebug`。输出位于 `app/build/output
 
 | 代码位置 | 主要内容 |
 | --- | --- |
-| [Android 原生层](app/src/main/java/cn/roadlog/) | 定位和相机前台服务、传感器、数据库、截图识别、视频编码和合成 |
+| [Android 原生层](app/src/main/java/cn/roadlog/) | 定位和相机前台服务、传感器、数据库、视频编码和合成 |
 | [界面与渲染](app/src/main/assets/) | WebView 界面、轨迹时间轴、地图、主题和逐帧绘制 |
-| [资源工具](tools/) | 矢量瓦片解码器打包、离线字形模板生成。应用已内置所需资源，常规构建无需 Node.js 或 Python |
+| [资源工具](tools/) | 矢量瓦片解码器打包。应用已内置所需资源，常规构建无需 Node.js 或 Python |
 
 ## 项目开发者
 
@@ -118,7 +125,7 @@ Windows 使用 `gradlew.bat :app:assembleDebug`。输出位于 `app/build/output
 
 ## 许可与鸣谢
 
-本项目的原创代码采用 [MIT 许可证](LICENSE)，允许使用、修改、分发和商用。分发软件副本或其重要部分时，请保留原版权声明和许可声明。引入的代码、字体、地图数据和工具分别适用各自的许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+本项目的原创代码采用 [MIT 许可证](LICENSE)，允许使用、修改、分发和商用。分发软件副本或其重要部分时，请保留原版权声明和许可声明。引入的代码、地图数据和工具分别适用各自的许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 - 感谢 [OpenTracks](https://github.com/OpenTracksApp/OpenTracks) 提供了 Android 长时间轨迹记录、服务生命周期和 GPX 处理方面的参考。
 - 感谢 [Route Map Studio](https://github.com/manwithshit/route-map-studio) 的地图影片创意和开源实现。本项目从中适配了 12 套主题，参考了镜头和分镜设计，保留[原 MIT 许可](licenses/route-map-studio.txt)。

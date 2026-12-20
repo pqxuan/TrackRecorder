@@ -98,7 +98,7 @@ public final class Recorder extends Service implements LocationListener {
     }
 
     private Notification notice(String text){
-        Intent open=new Intent(this,MainActivity.class).setAction("cn.roadlog.RETURN")
+        Intent open=new Intent(this,MainActivity.class).setAction(getPackageName()+".RETURN")
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent back=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this,CHANNEL)

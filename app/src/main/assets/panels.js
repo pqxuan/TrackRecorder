@@ -8,7 +8,6 @@ export const messages={
  COPY_BEGIN:'开始合成分享副本',COPY_DONE:'分享副本已生成',EXPORT_CHECK:'检查导出条件',AUTO_HOLD:'临停，暂停自动结束',AUTO_RELEASE:'恢复自动结束，重新计时',
  AUTO_STILL:'断电静止，开始计时',AUTO_RESUME:'自动结束计时已清除',AUTO_END:'断电静止 10 分钟，已自动保存',
  AUTO_ARM:'本趟自动待命已开启',AUTO_CANCEL:'自动待命已取消',AUTO_POWER:'接电稳定，自动开始',AUTO_MANUAL:'已手动接管',AUTO_START_FAIL:'接电自动开始失败',
- OCR_MODEL_FAIL:'中文识别引擎未能运行，已尝试字形匹配',
  CAMERA_START:'开始行车录像',CAMERA_SEGMENT:'行车录像已分段保存',CAMERA_STOP:'停止行车录像',CAMERA_FAIL:'行车录像异常，请检查权限和空间',
  CLIP_ENTER:'进入录像编辑',CLIP_READY:'录像编辑已加载',CLIP_NULL_FAIL:'录像界面组件未就绪',CLIP_API_FAIL:'系统组件不兼容',CLIP_INIT_FAIL:'录像编辑初始化失败',
  CLIP_CROP:'仅合成保留片段',CLIP_ENCODE:'开始合成录像',CLIP_DONE:'合成录像已完成',CLIP_CANCEL:'录像合成已中止',CLIP_SHORT:'录像帧缺失或不足',
@@ -75,17 +74,13 @@ export function movieFoot(t,opts,error,busy,exists,recording){
 }
 export function settings(s){
   const choice=(k,text,detail,symbol)=>btn(k,'<span class="grow">'+text+'<small>'+detail+'</small></span>'+icon('next'),'setting',symbol);
-  const on=s.rides!==false;
-  const mode='<button data-action="rideMode" role="switch" aria-checked="'+on+'" class="setting">'+icon('receipt')+
-    '<span class="grow">网约车模式<small>'+(on?'显示订单、截图识单与收入':'纯记录 · 已隐藏订单，原有数据保留')+'</small></span>'+
-    '<span class="rideSwitch" aria-hidden="true"></span></button>';
-  return mode+choice('cameraOpen','行车录像',s.filming?'正在录像 · 点按管理':s.linked?'跟随 GPS 启停 · 已开启':'联动录像、横版规格、实时预览与原片','video')+choice('automation','自动启停 · 试用',s.drive==='driving'?'本趟自动记录':'手动模式 · 仅本趟可开启','record')+choice('videos','本机视频','管理完整行程视频和分享副本','video')+choice('areas','离线地图','查看沿线缓存范围和占用空间','road')+choice('backup','备份与迁移',on?'保存本机行程、GPS 与订单':'保存行程及迁移本机数据','export')+choice('logs','帮助与诊断','查看、导出或清空本机事件','help')+choice('trash','最近删除','行程保留 7 天，可手动恢复','trash')+
+  return choice('cameraOpen','行车录像',s.filming?'正在录像 · 点按管理':s.linked?'跟随 GPS 启停 · 已开启':'联动录像、横版规格、实时预览与原片','video')+choice('automation','自动启停 · 试用',s.drive==='driving'?'本趟自动记录':'手动模式 · 仅本趟可开启','record')+choice('videos','本机视频','管理完整行程视频和分享副本','video')+choice('areas','离线地图','查看沿线缓存范围和占用空间','road')+choice('backup','备份与迁移','备份行程或从其他版本导入轨迹','export')+choice('logs','帮助与诊断','查看、导出或清空本机事件','help')+choice('trash','最近删除','行程保留 7 天，可手动恢复','trash')+
     choice('choose','导入 GPX','支持带时间戳的轨迹文件，最大 24 MiB','import')+
     choice('system','系统权限与电池','精确定位'+(s.fine?'已授权':'未授权')+' · 通知'+(s.notice?'已开启':'未开启'),'settings')+
     '<div class="card"><h3>设备状态</h3><p class="caption">系统省电模式 · '+(s.low?'开启':'关闭')+'<br>后台限制 · '+
     (s.restricted==null?'无法检测':s.restricted?'已限制':'未检测到限制')+'<br>厂商额外限制 · 无法检测</p></div>'+
     '<div class="card"><h3>数据与隐私</h3><p class="caption">定位和诊断保存在本机。行程记录还会保存定位时的息屏、省电及电池信息，供核对记录质量。这些设备信息不会写进 GPX 和视频。联网查看地图、主动缓存或制片时，应用会向 OpenFreeMap 请求本机缺少的底图，启用地形时还会向 Amazon S3 请求沿线 Mapzen 高程数据。服务方可推断大致区域。断网不影响记录。卸载会移除应用内数据，请先保存所需文件。</p>'+
-    '<small>轨迹记录仪 '+esc(s.version)+'<br>OpenFreeMap © OpenMapTiles © OpenStreetMap contributors</small>'+
+    '<small>轨迹记录仪精简版 '+esc(s.version)+'<br>OpenFreeMap © OpenMapTiles © OpenStreetMap contributors</small>'+
     '<details><summary>Route Map Studio · MIT 许可</summary><pre class="studioLicense">'+esc(studioLicense)+'</pre></details></div>';
 }
 export function selectLogs(rows,filter,ref,code,query,day){
@@ -116,7 +111,7 @@ export function logResults(rows,indices){
 export function logs(filter,ref,code,query,day){
   return tabs('filter',{all:'全部',gps:'记录',map:'地图',export:'导出',system:'系统'},filter)+
     (ref||code?btn('logs','清除关联 · '+esc(code||ref.slice(0,8)),'tonal'):'')+
-    '<div class="orderFields"><input id="logQuery" type="search" maxlength="80" autocomplete="off" aria-label="搜索诊断" placeholder="错误码、事件、编号或时间" value="'+esc(query)+'"></div>'+
+    '<div class="logFields"><input id="logQuery" type="search" maxlength="80" autocomplete="off" aria-label="搜索诊断" placeholder="错误码、事件、编号或时间" value="'+esc(query)+'"></div>'+
     '<div class="row dayPicker"><input type="date" id="logDay" aria-label="诊断日期" value="'+esc(day)+'">'+btn('logs','重置筛选','outline')+'</div>'+
     '<p class="caption">本机近 14 天内最新 500 条事件。可输入多个关键词，用空格分开。</p><div id="logResults"></div>';
 }
