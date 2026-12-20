@@ -23,7 +23,11 @@ public final class RoadApp extends Application {
     Orders orders;
     // Visibility only. Leave existing order data and backup semantics untouched.
     boolean rides(){return getSharedPreferences("features",MODE_PRIVATE).getBoolean("rides",true);}
-    void setRides(boolean on){getSharedPreferences("features",MODE_PRIVATE).edit().putBoolean("rides",on).apply();}
+    final OriginalMarks.NextIncome nextIncome=new OriginalMarks.NextIncome();
+    void setRides(boolean on){
+        if(!on)nextIncome.set(null);
+        getSharedPreferences("features",MODE_PRIVATE).edit().putBoolean("rides",on).apply();
+    }
     OfflineMaps maps;
     volatile DashTrack pendingTrack;
     Events events;
@@ -32,6 +36,7 @@ public final class RoadApp extends Application {
     volatile boolean online;
     volatile boolean storageFault;
     volatile FixStatus request;
+    volatile RecordingTrace recordingTrace;
     volatile CourseMonitor compass;
     CourseMonitor.Reading direction(){
         CourseMonitor source=compass;
@@ -45,6 +50,7 @@ public final class RoadApp extends Application {
     CameraLink cameraLink;
     volatile String cameraTrip;
     volatile long cameraSince;
+    volatile int cameraRate;
     volatile CameraFeed feed;
     volatile DashHud activeStamp;
     volatile String cameraMessage="尚未开始录像";

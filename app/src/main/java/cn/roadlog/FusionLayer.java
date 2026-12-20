@@ -62,7 +62,7 @@ final class FusionLayer {
         if(!enabled){hud.draw(c,w,h,line,time);return;}
         float ratio=movie?9f/16:1f;
         float panel=Math.min(w*(large?.42f:.32f),h*ratio*(large?.90f:.66f));
-        boolean belowDial=hud.stamped&&!left;
+        boolean belowDial=(hud.has(OriginalMarks.COMPASS)&&!left||hud.has(OriginalMarks.TIME)&&left);
         if(belowDial)panel=Math.min(panel,h*ratio*.64f);
         float inset=Math.min(w,h)*.028f;
         int room=Math.max(1,(int)(w-panel-inset));

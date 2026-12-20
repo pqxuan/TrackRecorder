@@ -12,4 +12,8 @@
     <string name="order_title">%1$s · %2$s</string>
     <string name="order_handle">%1$s · %2$s\n仅停车后操作 · 收起</string>
     <string name="order_saved">已保存 %1$s %2$s%3$s。下一次将补入此单。</string>
+    <string name="cam_lens">录像镜头 · %1$s</string>
+    <string name="cam_profile">录像规格 · %1$s</string>
+    <string name="cam_stamp">写入原片 · %1$s</string>
+    <string name="cam_baked">本段原片%1$s，合成时跳过已写入的项目。裁剪或更改样式不会移除原片水印。</string>
 </resources>

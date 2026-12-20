@@ -19,9 +19,16 @@ final class CameraLink {
         this.app=app;
         prefs=app.getSharedPreferences("camera-link",Context.MODE_PRIVATE);
     }
-    boolean writeCompass(){return prefs.getBoolean("writeCompass",false);}
-    void writeCompass(boolean on){prefs.edit().putBoolean("writeCompass",on).apply();}
-    boolean stamped(File file){return prefs.getBoolean("stamp:"+file.getName(),false);}
+    int stampMode(){return OriginalMarks.mode(prefs.getLong("stampMode",-1),prefs.getBoolean("writeCompass",false));}
+    void stampMode(int mode){prefs.edit().putLong("stampMode",mode).apply();}
+    int marks(File file){
+        String name=file.getName();
+        return (int)prefs.getLong("marks:"+name,prefs.getBoolean("stamp:"+name,false)?OriginalMarks.COMPASS:0);
+    }
+    String markLabel(File file){
+        String text=OriginalMarks.label(marks(file));
+        return text.isEmpty()?"":" · "+text;
+    }
     boolean enabled(){return prefs.getBoolean("enabled",false);}
     boolean preview(){return prefs.getBoolean("preview",false);}
     boolean invert(){return prefs.getBoolean("preview_invert",false);}
@@ -78,9 +85,9 @@ final class CameraLink {
         app.events.add("system","CAMERA_FAIL",null,0);
         Toast.makeText(app,msg,Toast.LENGTH_LONG).show();
     }
-    void tag(File file,String trip,boolean gps,long duration,boolean stamped){
+    void tag(File file,String trip,boolean gps,long duration,int marks){
         String name=file.getName();
-        var edit=prefs.edit().putBoolean("stamp:"+name,stamped).putBoolean("gps:"+name,gps).putLong("length:"+name,duration);
+        var edit=prefs.edit().putLong("marks:"+name,marks).putBoolean("stamp:"+name,(marks&OriginalMarks.COMPASS)!=0).putBoolean("gps:"+name,gps).putLong("length:"+name,duration);
         if(trip!=null)edit.putString(name,trip);else edit.remove(name);
         edit.apply();
     }
@@ -89,7 +96,7 @@ final class CameraLink {
     long length(File file){return prefs.getLong("length:"+file.getName(),0);}
     void forget(File file){
         String name=file.getName();
-        prefs.edit().remove(name).remove("gps:"+name).remove("length:"+name).remove("stamp:"+name).apply();
+        prefs.edit().remove(name).remove("gps:"+name).remove("length:"+name).remove("stamp:"+name).remove("marks:"+name).apply();
     }
     boolean belongs(File file,String trip){
         return trip!=null&&!trip.isEmpty()&&trip.equals(prefs.getString(file.getName(),null));

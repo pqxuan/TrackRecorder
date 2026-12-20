@@ -2,14 +2,18 @@ package cn.roadlog;
 
 import java.util.function.IntSupplier;
 
-/** Shared back-camera geometry. Both the MP4 and the viewfinder use a landscape frame. */
+/** Shared camera geometry. Both the MP4 and the viewfinder use a landscape frame. */
 final class CameraFrame {
     private final int sensor;
     private final IntSupplier mountRotation;
+    private final boolean front;
     CameraFrame(int sensor,IntSupplier mountRotation){
-        this.sensor=sensor;this.mountRotation=mountRotation;
+        this(sensor,mountRotation,false);
     }
-    int upright(){return (sensor-mountRotation.getAsInt()+360)%360;}
+    CameraFrame(int sensor,IntSupplier mountRotation,boolean front){
+        this.sensor=sensor;this.mountRotation=mountRotation;this.front=front;
+    }
+    int upright(){return (sensor+(front?1:-1)*mountRotation.getAsInt()+360)%360;}
     static int mount(int clockwise,int fallback){
         if(clockwise<0)return fallback;
         int nearest=((clockwise+45)/90)*90;

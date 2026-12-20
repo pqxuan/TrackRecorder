@@ -228,6 +228,17 @@ final class Trips extends SQLiteOpenHelper {
             default: return JSONObject.NULL;
         }
     }
+    // Called only on the GPS worker. Resume at the next raw sequence number after each batch.
+    synchronized boolean readTrace(String id,RecordingTrace trace){
+        int before=trace.seen;
+        try(Cursor c=db.rawQuery("SELECT t,lat,lon,v,a,h,verticalAccuracy,cut FROM points "+
+                "WHERE trip=? AND seq>=? ORDER BY seq LIMIT 512",new String[]{id,String.valueOf(before)})){
+            while(c.moveToNext())trace.add(c.getLong(0),c.getDouble(1),c.getDouble(2),
+                c.isNull(3)?Double.NaN:c.getDouble(3),c.isNull(4)?Double.NaN:c.getDouble(4),
+                c.isNull(5)?Double.NaN:c.getDouble(5),c.isNull(6)?Double.NaN:c.getDouble(6),!c.isNull(7));
+        }
+        return trace.seen-before==512;
+    }
     synchronized JSONArray points(String id,int from) throws JSONException{
         JSONArray result=new JSONArray();
         try(Cursor c=db.rawQuery("SELECT lat,lon,t,v,a,h,cut,screenOff,saver,battery,plugged,temp,verticalAccuracy,bearing,turnProfile FROM points WHERE trip=? AND seq>=? ORDER BY seq LIMIT 1500",

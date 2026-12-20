@@ -38,7 +38,7 @@ public final class DashActivity extends Activity {
     private TextView clock,status,source;
     private Button play,choose,recordingBanner;
     private long nextStatus;
-    private CheckBox income;
+    private CheckBox income,incomePlacement;
     private TextView incomeStatus;
     private SeekBar seek;
     private EditText entry;
@@ -94,11 +94,17 @@ public final class DashActivity extends Activity {
         controls.addView(check);return check;
     }
     private void clearIncome(){
-        if(income!=null)income.setChecked(false);
+        if(income!=null){
+            boolean baked=hud.has(OriginalMarks.INCOME);
+            income.setChecked(false);income.setEnabled(!baked);
+            incomePlacement.setEnabled(!baked);
+            incomeStatus.setText(baked?"原片已含收入，无法移除":"收入已关闭 · 导出不含收入");
+        }
         hud.incomeDay=null;hud.incomeValue=null;
     }
     private void showIncome(boolean enabled){
         hud.incomeDay=null;hud.incomeValue=null;
+        if(hud.has(OriginalMarks.INCOME)){incomeStatus.setText("原片已含收入，无法移除");return;}
         incomeStatus.setText("收入已关闭 · 导出不含收入");
         if(!enabled)return;
         if(!aligned||clip==null){
@@ -439,7 +445,7 @@ public final class DashActivity extends Activity {
     }
     private void panel(){
         label(controls,"行程水印",18,ink);
-        stampNote=label(controls,"本段原片已含指南针，合成时不再叠加第二个。小地图可单独显示。",14,muted);
+        stampNote=label(controls,"",14,muted);
         stampNote.setVisibility(View.GONE);
         TextView appearance=label(controls,HudEditor.STYLES[hud.style],14,accent);
         button(controls,"水印风格与自定义",false,()->{
@@ -453,7 +459,7 @@ public final class DashActivity extends Activity {
         label(controls,"收入",18,ink);
         incomeStatus=label(controls,"收入已关闭 · 导出不含收入",14,accent);
         income=option("显示录像首日已记录收入",false,this::showIncome);
-        option("将收入移至右上方",false,v->hud.incomeRight=v);
+        incomePlacement=option("将收入移至右上方",false,v->hud.incomeRight=v);
         label(controls,"按首帧本地日期显示全天汇总，跨午夜也保持该日期。订单没有完成时刻，金额不会随播放增长。",13,muted);
     }
     @Override protected void onCreate(Bundle saved){
@@ -633,7 +639,7 @@ public final class DashActivity extends Activity {
         try{
             Uri uri=ShareProvider.uriFor(this,match.file);
             selected=index;
-            loadVideo(uri,match.start,match,app.cameraLink.stamped(match.file));
+            loadVideo(uri,match.start,match,app.cameraLink.marks(match.file));
         }catch(RuntimeException e){note("此段录像已不可用，可选择其他录像");}
     }
     private void showSegments(){
@@ -655,7 +661,7 @@ public final class DashActivity extends Activity {
         items[0]="从系统文件选择其他录像";
         for(int i=0;i<files.length;i++){
             long started=CameraRecorder.timestamp(files[i]);
-            items[i+1]=CameraActivity.label(files[i])+(app.cameraLink.stamped(files[i])?" · 已含指南针":"")+
+            items[i+1]=CameraActivity.label(files[i])+app.cameraLink.markLabel(files[i])+
                 (app.cameraLink.belongs(files[i],trip)?" · 本趟联动录像":
                 (started>=track.start()&&started<=track.end()?" · 时段重叠":""));
         }
@@ -665,7 +671,7 @@ public final class DashActivity extends Activity {
                 try{
                     java.io.File file=files[which-1];
                     selected=-1;
-                    loadVideo(ShareProvider.uriFor(this,file),CameraRecorder.timestamp(file),null,app.cameraLink.stamped(file));
+                    loadVideo(ShareProvider.uriFor(this,file),CameraRecorder.timestamp(file),null,app.cameraLink.marks(file));
                 }catch(RuntimeException e){note("本机录像已不可用，请重新选择");}
             }).setNegativeButton("取消",null).show();
     }
@@ -680,11 +686,12 @@ public final class DashActivity extends Activity {
         if(request!=PICK||result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
         if(!"content".equals(uri.getScheme())){note("请选择系统文件中的可读录像");return;}
-        selected=-1;loadVideo(uri,null,null,false);
+        selected=-1;loadVideo(uri,null,null,0);
     }
-    private void loadVideo(Uri uri,Long started,ClipSync.Match match,boolean stamped){
-        hud.stamped=stamped;
-        stampNote.setVisibility(stamped?View.VISIBLE:View.GONE);
+    private void loadVideo(Uri uri,Long started,ClipSync.Match match,int marks){
+        hud.baked=marks;
+        stampNote.setText(getString(R.string.cam_baked,OriginalMarks.label(marks)));
+        stampNote.setVisibility(marks!=0?View.VISIBLE:View.GONE);
         navigation.setVisibility(View.GONE);
         play.setText("播放");
         video.stopPlayback();player=null;clip=null;aligned=false;clearIncome();overlay.invalidate();duration=position=from=to=0;hideFrom=hideTo=-1;sharePlan=null;sharedTrack=null;rangeText.setText("读取中…");

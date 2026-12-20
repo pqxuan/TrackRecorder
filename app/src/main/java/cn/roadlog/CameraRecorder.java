@@ -5,7 +5,7 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.hardware.camera2.*;
-import android.hardware.camera2.params.StreamConfigurationMap;
+import android.hardware.camera2.params.OutputConfiguration;
 import android.media.MediaRecorder;
 import android.os.*;
 import android.util.Size;
@@ -26,7 +26,11 @@ public final class CameraRecorder extends Service {
     private Surface surface,encoder;
     private CameraCrop crop;
     private DashHud stamp;
+    private OriginalMarks.Income income;
+    private int mode;
     private CameraProfiles.Profile profile;
+    private LensChoice lens;
+    private LensChoice fallback;
     private CameraFeed feed;
     private OrientationEventListener mount;
     private volatile int mountRotation;
@@ -65,10 +69,12 @@ public final class CameraRecorder extends Service {
         opening=true;
         trip=intent.getStringExtra("trip");
         gps=app.request;
+        mode=app.cameraLink.stampMode();
+        income=app.nextIncome.take(app.rides(),mode,DashTrack.local(System.currentTimeMillis()).substring(0,10));
         try{
             getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL,"行车录像",NotificationManager.IMPORTANCE_LOW));
-            startForeground(33,notice("正在启动后置相机"));
+            startForeground(33,notice("正在启动"+CameraLenses.label(this)));
             mountRotation=intent.getIntExtra("rotation",0);
             // Screen rotation can be locked even when the phone is mounted sideways.
             mount=new OrientationEventListener(this){
@@ -91,46 +97,57 @@ public final class CameraRecorder extends Service {
                 finishVideo("存储不足，请先另存并清理录像");return;
             }
             CameraManager manager=getSystemService(CameraManager.class);
-            for(String id:manager.getCameraIdList()){
-                CameraCharacteristics info=manager.getCameraCharacteristics(id);
-                if(!Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK).equals(info.get(CameraCharacteristics.LENS_FACING)))continue;
-                StreamConfigurationMap map=info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
-                if(map==null)continue;
-                CameraProfiles available=CameraProfiles.read(info,map);
-                if(available.pick("自动")==null)continue;
-                profile=available.pick(CameraProfiles.chosen(this));
-                if(profile==null){finishVideo("所选规格不可用，请重新选择或改为自动");return;}
-                Size size=profile.size;
-                realtime=Integer.valueOf(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
-                    .equals(info.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));
-                current=File.createTempFile("clip-",".part",dir);
-                recorder=new MediaRecorder();
-                recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
-                recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-                recorder.setVideoSize(size.getWidth(),size.getHeight());
-                recorder.setVideoFrameRate(profile.fps);recorder.setVideoEncodingBitRate(profile.bps);
-                recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
-                CameraFrame frame=new CameraFrame(info.get(CameraCharacteristics.SENSOR_ORIENTATION),()->mountRotation);
-                // Pixels are upright and landscape even in players which ignore rotation metadata.
-                recorder.setOrientationHint(0);
-                recorder.setOutputFile(current);recorder.setMaxFileSize(128*MB);
-                recorder.setOnErrorListener((r,a,b)->finishVideo("编码中断，请检查最近一段"));
-                recorder.setOnInfoListener((r,what,extra)->roll(what));
-                recorder.prepare();encoder=recorder.getSurface();
-                try{
-                    if(app.cameraLink.writeCompass()){
-                        DashHud settings=new DashHud();
-                        HudEditor.load(this,settings);
-                        if(settings.compass)stamp=settings;
-                    }
-                    crop=new CameraCrop();
-                    surface=crop.setup(encoder,size,frame,profile.pace()?profile.fps:0,io,app,stamp,
-                        ()->finishVideo("横版画面处理失败，请降低录像规格后重试"));
-                }catch(RuntimeException error){
-                    finishVideo(stamp==null?"无法启动横版录像，请改用自动规格":"无法启动带指南针的录像，请关闭写入原片后重试");return;
+            List<CameraLenses> choices=CameraLenses.scan(manager);
+            String selected=CameraLenses.chosen(this);
+            CameraLenses option=CameraLenses.find(choices,selected);
+            if(option==null){finishVideo("所选镜头不可用，请重新选择录像镜头");return;}
+            lens=option.lens;
+            var info=option.info;
+            var map=option.map;
+            profile=option.profiles.pick(CameraProfiles.chosen(this));
+            if(profile==null){finishVideo("所选镜头不支持当前规格，请重新选择或改为自动");return;}
+            if(LensChoice.AUTO.equals(selected)&&(lens.physical!=null||lens.zoom<1)){
+                for(CameraLenses c:choices)if(c.lens.id.equals(lens.id)&&c.lens.physical==null&&c.lens.zoom==1
+                        &&c.profiles.pick(profile.label())!=null&&Objects.equals(info.get(CameraCharacteristics.SENSOR_ORIENTATION),
+                        c.info.get(CameraCharacteristics.SENSOR_ORIENTATION)))fallback=c.lens;
+            }
+            Size size=profile.size;
+            realtime=Integer.valueOf(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
+                .equals(info.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));
+            current=File.createTempFile("clip-",".part",dir);
+            recorder=new MediaRecorder();
+            recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setVideoSize(size.getWidth(),size.getHeight());
+            recorder.setVideoFrameRate(profile.fps);recorder.setVideoEncodingBitRate(profile.bps);
+            recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+            CameraFrame frame=new CameraFrame(info.get(CameraCharacteristics.SENSOR_ORIENTATION),()->mountRotation,lens.front);
+            // Pixels are upright and landscape even in players which ignore rotation metadata.
+            recorder.setOrientationHint(0);
+            recorder.setOutputFile(current);recorder.setMaxFileSize(128*MB);
+            recorder.setOnErrorListener((r,a,b)->finishVideo("编码中断，请检查最近一段"));
+            recorder.setOnInfoListener((r,what,extra)->roll(what));
+            recorder.prepare();encoder=recorder.getSurface();
+            try{
+                stamp=HudEditor.live(this);
+                stamp.forRecording(mode);
+                if(income!=null&&app.rides()){
+                    stamp.incomeDay=income.day;stamp.incomeValue=income.value;
                 }
-                // A separate PRIVATE stream keeps the encoder independent of UI size and orientation.
-                try{
+                income=null;
+                crop=new CameraCrop();
+                surface=crop.setup(encoder,size,frame,profile.pace()?profile.fps:0,io,app,stamp,realtime,
+                    ()->finishVideo("横版画面处理失败，请降低录像规格后重试"));
+            }catch(RuntimeException error){
+                finishVideo("无法启动带时间水印的录像，请降低规格后重试");return;
+            }
+            // A high-rate stream cannot assume simultaneous camera outputs.
+            try{
+                if(profile.mirrorPreview()){
+                    int w=Math.min(1280,size.getWidth());
+                    Size preview=new Size(w,Math.round((float)w*size.getHeight()/size.getWidth()));
+                    feed=new CameraFeed(preview,new CameraFrame(0,()->0),on->io.post(()->preview(on)));
+                }else{
                     Size[] supported=map.getOutputSizes(android.graphics.SurfaceTexture.class);
                     Size previewSize=null;
                     if(supported!=null)for(Size candidate:supported){
@@ -141,28 +158,27 @@ public final class CameraRecorder extends Service {
                         if(previewSize==null||w>previewSize.getWidth())previewSize=candidate;
                     }
                     if(previewSize!=null)feed=new CameraFeed(previewSize,frame,on->io.post(()->preview(on)));
-                }catch(RuntimeException unsupported){feed=null;}
-                if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)throw new SecurityException();
-                manager.openCamera(id,new CameraDevice.StateCallback(){
-                    @Override public void onOpened(CameraDevice device){
-                        if(closed){device.close();return;}
-                        camera=device;configure();
-                    }
-                    @Override public void onError(CameraDevice device,int code){device.close();finishVideo("相机被占用或不可用");}
-                    @Override public void onDisconnected(CameraDevice device){device.close();finishVideo("相机连接中断");}
-                },io);
-                io.postDelayed(()->{if(!recording)finishVideo("相机启动超时");},12000);
-                return;
-            }
-            finishVideo("未发现支持的后置摄像头");
+                }
+            }catch(RuntimeException unsupported){feed=null;}
+            if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)throw new SecurityException();
+            manager.openCamera(lens.id,new CameraDevice.StateCallback(){
+                @Override public void onOpened(CameraDevice device){
+                    if(closed){device.close();return;}
+                    camera=device;configure();
+                }
+                @Override public void onError(CameraDevice device,int code){device.close();finishVideo("相机被占用或不可用");}
+                @Override public void onDisconnected(CameraDevice device){device.close();finishVideo("相机连接中断");}
+            },io);
+            io.postDelayed(()->{if(!recording)finishVideo("相机启动超时");},12000);
         }catch(Exception e){finishVideo("无法启动，请检查权限、相机占用和编解码支持");}
     }
     private void repeat(boolean preview)throws CameraAccessException{
         CaptureRequest.Builder request=camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
         request.addTarget(surface);
         request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,profile.ae);
+        if(Build.VERSION.SDK_INT>=30&&lens.zoom<1)request.set(CaptureRequest.CONTROL_ZOOM_RATIO,lens.zoom);
         if(preview)request.addTarget(feed.surface);
-        stream.setRepeatingRequest(request.build(),new CameraCaptureSession.CaptureCallback(){
+        CameraCaptureSession.CaptureCallback callback=new CameraCaptureSession.CaptureCallback(){
             @Override public void onCaptureStarted(CameraCaptureSession session,CaptureRequest r,long time,long number){
                 if(firstCapture||closed)return;
                 firstCapture=true;
@@ -172,10 +188,18 @@ public final class CameraRecorder extends Service {
                 elapsed=realtime&&frame>0&&frame<=now&&now-frame<5000?frame:now;
                 started=System.currentTimeMillis()-(now-elapsed);
             }
-        },io);
+        };
+        if(profile.highSpeed){
+            CameraConstrainedHighSpeedCaptureSession fast=(CameraConstrainedHighSpeedCaptureSession)stream;
+            fast.setRepeatingBurst(fast.createHighSpeedRequestList(request.build()),callback,io);
+        }else stream.setRepeatingRequest(request.build(),callback,io);
     }
     private void preview(boolean on){
         if(closed||feed==null||!recording)return;
+        if(profile.mirrorPreview()){
+            if(!crop.preview(on?feed:null))app.feed=null;
+            return;
+        }
         try{repeat(on);}
         catch(CameraAccessException|RuntimeException failure){
             // A rejected second target should not cost an otherwise valid recording.
@@ -186,29 +210,44 @@ public final class CameraRecorder extends Service {
     }
     private void configurationFailed(){
         if(closed)return;
-        if(feed==null){finishVideo("设备不支持当前录像参数");return;}
-        feed.close();feed=null;
+        if(feed!=null&&!profile.mirrorPreview()){feed.close();feed=null;}
+        else if(fallback!=null){lens=fallback;fallback=null;}
+        else {finishVideo("设备不支持此镜头与规格组合，请改选其他镜头或自动规格");return;}
         configure();
     }
     private void configure(){
         try{
-            List<Surface> outputs=feed==null?Collections.singletonList(surface):Arrays.asList(surface,feed.surface);
-            camera.createCaptureSession(outputs,new CameraCaptureSession.StateCallback(){
+            List<Surface> outputs=feed==null||profile.mirrorPreview()?Collections.singletonList(surface):Arrays.asList(surface,feed.surface);
+            CameraCaptureSession.StateCallback callback=new CameraCaptureSession.StateCallback(){
                 @Override public void onConfigureFailed(CameraCaptureSession session){session.close();configurationFailed();}
                 @Override public void onConfigured(CameraCaptureSession session){
                     if(closed){session.close();return;}
                     stream=session;
                     try{
-                        repeat(false);
+                        try{repeat(false);}
+                        catch(CameraAccessException|RuntimeException unsupported){
+                            stream=null;session.close();configurationFailed();return;
+                        }
                         recorder.start();started=System.currentTimeMillis();elapsed=SystemClock.elapsedRealtime();recording=true;
-                        app.activeStamp=stamp==null?null:stamp.copy();app.feed=feed;
-                        app.cameraMessage="正在录像 · 横版 · "+profile.label()+(stamp==null?"":" · 指南针已写入");app.cameraSince=started;
+                        app.activeStamp=stamp.copy();app.feed=feed;
+                        app.cameraMessage="正在录像 · "+lens.label()+(profile.highSpeed?" · 高速":"")+" · 横版目标 "+profile.label()+" · "+OriginalMarks.label(stamp.fields());app.cameraSince=started;
                         app.events.add("system","CAMERA_START",null,0);
                         getSystemService(NotificationManager.class).notify(33,notice("正在录像，点此管理或停止"));
                         watch();
-                    }catch(Exception ex){finishVideo("录像启动失败");}
+                    }catch(Exception ex){finishVideo(profile.highSpeed?"设备未能启动高速录像，请降帧或切换镜头":"录像启动失败");}
                 }
-            },io);
+            };
+            if(profile.highSpeed){
+                camera.createConstrainedHighSpeedCaptureSession(outputs,callback,io);
+            }else if(lens.physical!=null&&Build.VERSION.SDK_INT>=28){
+                List<OutputConfiguration> configs=new ArrayList<>();
+                for(Surface target:outputs){
+                    OutputConfiguration config=new OutputConfiguration(target);
+                    config.setPhysicalCameraId(lens.physical);
+                    configs.add(config);
+                }
+                camera.createCaptureSessionByOutputConfigurations(configs,callback,io);
+            }else camera.createCaptureSession(outputs,callback,io);
         }catch(Exception ex){configurationFailed();}
     }
     private void watch(){
@@ -243,7 +282,7 @@ public final class CameraRecorder extends Service {
         for(int i=1;file.exists();i++)file=new File(folder(this),time+"-"+i+".mp4");
         if(!current.renameTo(file))return false;
         segmentLength=ClipCatalog.duration(file);
-        app.cameraLink.tag(file,trip,utc>0,segmentLength,stamp!=null);
+        app.cameraLink.tag(file,trip,utc>0,segmentLength,stamp.fields());
         app.events.add("system","CAMERA_SEGMENT",null,0);return true;
     }
     private void finishVideo(String reason){
@@ -257,16 +296,16 @@ public final class CameraRecorder extends Service {
         }
         try{if(stream!=null)stream.close();}catch(RuntimeException ignored){}
         try{if(camera!=null)camera.close();}catch(RuntimeException ignored){}
-        if(feed!=null)feed.close();
         if(surface!=null&&surface!=encoder)surface.release();
         if(crop!=null)crop.close();
+        if(feed!=null)feed.close();
         try{if(recorder!=null)recorder.release();}catch(RuntimeException ignored){}
         if(encoder!=null)encoder.release();
         if(current!=null&&current.length()==0)current.delete();
         if(next!=null&&next.length()==0)next.delete();
         app.cameraMessage=reason.isEmpty()?(recording?"已停止并保存":"已取消"):reason;
         if(trip!=null&&!reason.isEmpty())new Handler(Looper.getMainLooper()).post(()->android.widget.Toast.makeText(app,app.cameraMessage,android.widget.Toast.LENGTH_LONG).show());
-        app.cameraSince=0;app.cameraTrip=null;app.cameraRunning=false;
+        app.cameraRate=0;app.cameraSince=0;app.cameraTrip=null;app.cameraRunning=false;
         app.events.add("system",reason.isEmpty()?"CAMERA_STOP":"CAMERA_FAIL",null,0);
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }

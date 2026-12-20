@@ -16,8 +16,9 @@ public final class CameraActivity extends Activity {
     private RoadApp app;
     private TextView status;
     private LinearLayout library;
-    private Button toggle,bubbleButton,spec;
-    private Switch link,writeCompass;
+    private Button toggle,bubbleButton,lens,spec;
+    private Switch link;
+    private Button watermark,editMarks,income;
     private File pending;
     private boolean previous;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -27,7 +28,8 @@ public final class CameraActivity extends Activity {
             bubbleButton.setText(app.bubble==null?"显示记录状态浮窗":"关闭记录状态浮窗");
             refreshToggle();
             long elapsed=app.cameraSince==0?0:Math.max(0,(System.currentTimeMillis()-app.cameraSince)/1000);
-            status.setText(getString(R.string.cam_space,app.cameraMessage,(app.cameraSince>0?String.format(Locale.ROOT," · %02d:%02d",elapsed/60,elapsed%60):""),
+            status.setText(getString(R.string.cam_space,app.cameraMessage+
+                (app.cameraRate>0?" · 编码输入约 "+app.cameraRate+" fps":""),(app.cameraSince>0?String.format(Locale.ROOT," · %02d:%02d",elapsed/60,elapsed%60):""),
                 getFilesDir().getUsableSpace()/1048576));
             handler.postDelayed(this,1000);
         }
@@ -56,11 +58,13 @@ public final class CameraActivity extends Activity {
         link.setChecked(app.cameraLink.enabled());
         link.setOnClickListener(v->changeLink());
         body.addView(link,-1,-2);
-        text(body,"开启后，轨迹开始或继续时启动后置相机，暂停或结束时保存本段。相机异常不会中止 GPS。",15);
+        text(body,"开启后，轨迹开始或继续时启动所选相机，暂停或结束时保存本段。相机异常不会中止 GPS。",15);
         text(body,"固定横版录像",18);
         text(body,"手机横放或竖放都录制横版视频。竖放时居中取景，横放可保留更多视野。",14);
-        spec=button(body,"",()->CameraProfiles.open(this,this::refreshToggle));
-        text(body,"先选分辨率，再滑动选择目标帧率。高规格更耗电和空间，实际帧率受光线、温度及设备限制。",14);
+        lens=button(body,"",()->configure(true));
+        text(body,"自动优先选择视野最宽的后置镜头。可手动选择系统开放的其他镜头，焦距为估算的等效值。切换镜头后录像规格恢复自动。",14);
+        spec=button(body,"",()->configure(false));
+        text(body,"先选分辨率，再滑动选择目标帧率，最高 120 fps。只显示当前镜头和编码器支持的组合。若没有 120 fps，可切换主摄或降低分辨率。高速模式预览最高约 30 帧，弱光和发热可能降低录像帧率。",14);
         toggle=button(body,"开始行车录像",this::toggle);
         toggle.setBackgroundColor(0xff006b60);toggle.setTextColor(Color.WHITE);
         Switch preview=new Switch(this);
@@ -77,25 +81,29 @@ public final class CameraActivity extends Activity {
             app.cameraLink.preview(on,wide.isChecked());wide.setEnabled(on);
         });
         wide.setOnCheckedChangeListener((v,on)->app.cameraLink.preview(preview.isChecked(),on));
-        text(body,"竖屏时在记录页上方显示横版画面，横屏时等比铺满全屏。屏幕比例不同会裁去少量边缘，原片不受影响。轻触实景可退出全屏或旋转预览。可在下方选择录制时直接写入指南针。",14);
-        button(body,"编辑行程水印",()->{
-            DashHud settings=new DashHud();
-            settings.clock=true;settings.altitude=true;settings.grade=true;
-            HudEditor.load(this,settings);
-            new HudEditor(this,settings,h->{refreshToggle();message("已保存 · "+HudEditor.STYLES[h.style]);});
+        text(body,"竖屏时在记录页上方显示横版画面，横屏时等比铺满全屏。屏幕比例不同会裁去少量边缘，原片不受影响。轻触实景可退出全屏或旋转预览。",14);
+        text(body,"原片水印",20);
+        text(body,"日期和时间 · 始终开启",17);
+        watermark=button(body,"",()->{
+            if(app.cameraRunning)return;
+            new AlertDialog.Builder(this).setTitle("录制时写入原片")
+                .setSingleChoiceItems(OriginalMarks.MODES,app.cameraLink.stampMode(),(d,which)->{
+                    if(!app.cameraRunning){
+                        app.cameraLink.stampMode(which);
+                        if(which!=OriginalMarks.CUSTOM)app.nextIncome.set(null);
+                    }
+                    d.dismiss();refreshToggle();
+                }).setNegativeButton("取消",null).show();
         });
-        writeCompass=new Switch(this);
-        writeCompass.setText("录制时将指南针写入原片");writeCompass.setTextSize(17);
-        writeCompass.setMinHeight(dp(52));body.addView(writeCompass,-1,-2);
-        writeCompass.setOnClickListener(v->{
-            app.cameraLink.writeCompass(writeCompass.isChecked());
-            refreshToggle();
-        });
-        text(body,"默认关闭。先在「编辑行程水印」中开启指南针并选风格。开启写入后，下一次录像的右上角会永久保留独立指南针，无法去除。请同时记录轨迹，否则显示无定位。小地图与其他仪表仍可在合成时添加。",14);
+        editMarks=button(body,"编辑行程水印",()->new HudEditor(this,HudEditor.live(this),h->{
+            refreshToggle();message("已保存 · "+HudEditor.STYLES[h.style]);
+        }));
+        text(body,"新录像始终显示拍摄日期和时间。选择全部已选水印后，可自定义车速、里程、小地图、指南针、海拔、坡度和文字。请同步记录轨迹以获取数据。水印在开始录像时固定，写入后无法移除。",14);
+        income=button(body,"",this::incomeForNext);
         bubbleButton=button(body,"显示记录状态浮窗",this::toggleBubble);
         text(body,"浮窗只显示 GPS 和录像状态。拖动移位，长按关闭。",14);
         button(body,"返回轨迹记录",this::finish);
-        text(body,"仅在停车时操作。请先固定手机，确认后置镜头无遮挡。仅录视频，不录音。每段约 128 MB，剩余不足 512 MB 时停止，不覆盖旧录像。",15);
+        text(body,"仅在停车时操作。请先固定手机，确认所选镜头无遮挡。仅录视频，不录音。每段约 128 MB，剩余不足 512 MB 时停止，不覆盖旧录像。",15);
         text(body,"关闭联动可单独录像。通知中的停止按钮仅停止本段录像，GPS 继续。原片可在行程详情合成仪表，卸载前请另存。",15);
         text(body,"本机原始录像",20);
         library=new LinearLayout(this);library.setOrientation(LinearLayout.VERTICAL);body.addView(library);
@@ -118,13 +126,46 @@ public final class CameraActivity extends Activity {
                 android.net.Uri.parse("package:"+getPackageName())),3);
         }catch(RuntimeException e){message("请在系统设置允许显示悬浮窗");}
     }
+    private void incomeForNext(){
+        if(app.cameraRunning||!app.rides()||app.cameraLink.stampMode()!=OriginalMarks.CUSTOM)return;
+        String today=DashTrack.local(System.currentTimeMillis()).substring(0,10);
+        if(app.nextIncome.armed(today)){
+            app.nextIncome.set(null);refreshToggle();return;
+        }
+        if(app.moving()){message("请停车后设置");return;}
+        Long amount;
+        try{amount=app.orders.dayCents(today);}
+        catch(RuntimeException e){message("暂时无法读取收入");return;}
+        if(amount==null){message("今日还没有已记录的收入");return;}
+        var value=new OriginalMarks.Income(today,amount);
+        new AlertDialog.Builder(this).setTitle("将这笔汇总永久写入原片？")
+            .setMessage(today+" 已记录 "+value.value+"\n仅用于今天下一次开始的录像，含联动启动和连续分段。金额固定为此处显示的数值，暂停后继续需重新确认。分享原片也会显示收入。")
+            .setNegativeButton("取消",null).setPositiveButton("仅下次写入",(d,i)->{
+                if(!app.cameraRunning&&value.valid(app.rides(),app.cameraLink.stampMode(),
+                        DashTrack.local(System.currentTimeMillis()).substring(0,10))){
+                    app.nextIncome.set(value);refreshToggle();
+                }
+            }).show();
+    }
+    private void configure(boolean lenses){
+        if(app.cameraRunning)return;
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.CAMERA},lenses?5:6);return;
+        }
+        CameraLenses.open(this,lenses,this::refreshToggle);
+    }
     private void refreshToggle(){
-        spec.setText("录像规格 · "+CameraProfiles.chosen(this));spec.setEnabled(!app.cameraRunning);
+        lens.setText(getString(R.string.cam_lens,CameraLenses.label(this)));lens.setEnabled(!app.cameraRunning);
+        spec.setText(getString(R.string.cam_profile,CameraProfiles.chosen(this)));spec.setEnabled(!app.cameraRunning);
         boolean linked=app.cameraLink.enabled();
         link.setChecked(linked);
-        boolean dial=HudEditor.compassEnabled(this);
-        writeCompass.setEnabled(dial&&!app.cameraRunning);
-        writeCompass.setChecked(app.cameraRunning?app.activeStamp!=null:dial&&app.cameraLink.writeCompass());
+        watermark.setText(getString(R.string.cam_stamp,OriginalMarks.MODES[app.cameraLink.stampMode()]));
+        watermark.setEnabled(!app.cameraRunning);editMarks.setEnabled(!app.cameraRunning);
+        income.setVisibility(app.rides()&&app.cameraLink.stampMode()==OriginalMarks.CUSTOM?View.VISIBLE:View.GONE);
+        income.setEnabled(!app.cameraRunning);
+        DashHud active=app.activeStamp;
+        income.setText(app.cameraRunning?(active!=null&&active.incomeValue!=null?"本次录像已写入收入":"本次录像不含收入"):
+            app.nextIncome.armed(DashTrack.local(System.currentTimeMillis()).substring(0,10))?"下次写入收入 · 已确认，点按取消":"下次写入当日收入 · 关闭");
         boolean wait=linked&&!app.cameraRunning&&app.request==null;
         toggle.setEnabled(!wait);
         toggle.setAlpha(wait?.55f:1f);
@@ -138,8 +179,8 @@ public final class CameraActivity extends Activity {
         }
         if(app.cameraRunning){message("请先停止独立录像，再开启联动");return;}
         if(app.moving()){message("请停车后设置");return;}
-        new AlertDialog.Builder(this).setTitle("让后置相机跟随 GPS？")
-            .setMessage("此设置会保留。手动和自动开始轨迹、继续记录时都会启动无声录像。若正在记录，将立即开始录像。关闭联动会保存当前录像，GPS 不受影响。")
+        new AlertDialog.Builder(this).setTitle("让所选镜头跟随 GPS？")
+            .setMessage("录像镜头 · "+CameraLenses.label(this)+"\n此设置会保留。手动和自动开始轨迹、继续记录时都会启动无声录像。若正在记录，将立即开始录像。关闭联动会保存当前录像，GPS 不受影响。")
             .setNegativeButton("取消",null).setPositiveButton("开启联动",(d,i)->{
                 if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.CAMERA},4);
@@ -154,8 +195,8 @@ public final class CameraActivity extends Activity {
         }
         if(app.moving()){message("检测到移动，请停车后再开始");return;}
         if(app.cameraLink.enabled()){app.cameraLink.setEnabled(true);return;}
-        new AlertDialog.Builder(this).setTitle("开启后置相机？")
-            .setMessage("录像保存在应用内，可能包含车牌和位置。请确认当地允许拍摄，并注意设备温度。GPS 需单独开始。")
+        new AlertDialog.Builder(this).setTitle("开始行车录像？")
+            .setMessage("录像镜头 · "+CameraLenses.label(this)+"\n录像保存在应用内，可能包含车牌和位置。请确认当地允许拍摄，并注意设备温度。GPS 需单独开始。")
             .setPositiveButton("开始录像",(d,i)->{
                 if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.CAMERA},1);
@@ -164,6 +205,11 @@ public final class CameraActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==5||code==6){
+            if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)configure(code==5);
+            else message("需要相机权限才能识别镜头与规格");
+            return;
+        }
         if(code==4){
             if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)app.cameraLink.setEnabled(true);
             else message("未获相机权限，联动未开启");
@@ -189,7 +235,7 @@ public final class CameraActivity extends Activity {
         library.removeAllViews();
         File[] files=CameraRecorder.files(this);
         if(files.length==0)text(library,"暂无已保存的录像",16);
-        for(File f:files)button(library,label(f)+(app.cameraLink.stamped(f)?" · 已含指南针":""),()->manage(f));
+        for(File f:files)button(library,label(f)+app.cameraLink.markLabel(f),()->manage(f));
         if(!app.cameraRunning){
             File[] parts=CameraRecorder.folder(this).listFiles((d,n)->n.endsWith(".part"));
             if(parts!=null&&parts.length>0)button(library,"清理中断文件（"+parts.length+"）",()->

@@ -9,7 +9,28 @@ import java.util.Locale;
 /** Shared preview and output artwork, in units of 1/720 of the shorter image dimension. */
 final class DashHud {
     private static final int WHITE=0xfff7fffd,AQUA=0xff58f5c0,FAINT=0xffc6dde0,PLATE=0xb30a171e;
-    boolean combine,stamped;
+    boolean combine;
+    int baked;
+    boolean has(int mark){return (baked&mark)!=0;}
+    int fields(){
+        return (clock?OriginalMarks.TIME:0)|(compass?OriginalMarks.COMPASS:0)|
+            (speed?OriginalMarks.SPEED:0)|(mileage?OriginalMarks.DISTANCE:0)|
+            (route?OriginalMarks.MAP:0)|(altitude?OriginalMarks.ALTITUDE:0)|
+            (grade?OriginalMarks.GRADE:0)|(caption.isEmpty()?0:OriginalMarks.CAPTION)|
+            (incomeValue==null?0:OriginalMarks.INCOME);
+    }
+    void forRecording(int mode){
+        baked=0;incomeDay=null;incomeValue=null;incomeRight=false;
+        int keep=OriginalMarks.select(mode,fields());
+        clock=true;
+        compass=(keep&OriginalMarks.COMPASS)!=0;
+        speed=(keep&OriginalMarks.SPEED)!=0;
+        mileage=(keep&OriginalMarks.DISTANCE)!=0;
+        route=(keep&OriginalMarks.MAP)!=0;
+        altitude=(keep&OriginalMarks.ALTITUDE)!=0;
+        grade=(keep&OriginalMarks.GRADE)!=0;
+        if((keep&OriginalMarks.CAPTION)==0)caption="";
+    }
     int mapKind;
     int style,compassStyle,accent=AQUA,size=100,opacity=70;
     String caption="";
@@ -22,7 +43,7 @@ final class DashHud {
     private final Typeface numbers=Typeface.create("sans-serif",Typeface.BOLD_ITALIC);
     DashHud copy(){
         DashHud out=new DashHud();
-        out.stamped=stamped;out.mapKind=mapKind;out.combine=combine;
+        out.baked=baked;out.mapKind=mapKind;out.combine=combine;
         out.style=style;out.compassStyle=compassStyle;out.accent=accent;out.size=size;out.opacity=opacity;out.caption=caption;
         out.compass=compass;out.speed=speed;out.route=route;out.mileage=mileage;out.clock=clock;out.altitude=altitude;out.grade=grade;
         out.raiseMap=raiseMap;out.raiseSpeed=raiseSpeed;
@@ -88,11 +109,6 @@ final class DashHud {
     // Dial and direction label use the true course. Camera rotation never enters here.
     private static final String[] ROSE={"N","E","S","W"};
     int dialDesign(){return compassStyle==0?style+1:compassStyle;}
-    // Coordinates are local to a transparent 140 × 168 overlay texture.
-    void drawStamp(Canvas c,CourseMonitor.Reading value){
-        plate=(Math.round(opacity*2.55f)<<24)|(PLATE&0xffffff);
-        compass(c,70,70,value==null?Double.NaN:value.degrees,value!=null&&value.stopped,value==null);
-    }
     private void compass(Canvas c,float cx,float cy,double course,boolean stopped,boolean missing){
         c.save();c.translate(cx,cy);
         boolean valid=Double.isFinite(course),simple=dialDesign()==2,racing=dialDesign()==3;
@@ -218,9 +234,19 @@ final class DashHud {
         if(scale<=0)return;
         c.save();c.scale(scale,scale);
         float w=width/scale,h=height/scale,margin=36,r=106;
+        String incomeValue=has(OriginalMarks.INCOME)?null:this.incomeValue;
+        boolean stamped=has(OriginalMarks.COMPASS);
+        boolean compass=this.compass&&!stamped;
+        boolean clock=this.clock&&!has(OriginalMarks.TIME);
+        boolean speed=this.speed&&!has(OriginalMarks.SPEED);
+        boolean mileage=this.mileage&&!has(OriginalMarks.DISTANCE);
+        boolean altitude=this.altitude&&!has(OriginalMarks.ALTITUDE);
+        boolean grade=this.grade&&!has(OriginalMarks.GRADE);
+        mini&=!has(OriginalMarks.MAP);
         float topWidth=stamped?Math.max(w*.4f,w-h*.27f):w;
-        if(!caption.isEmpty()){
-            c.save();c.translate(topWidth/2,0);
+        if(has(OriginalMarks.CAPTION)){c.translate(0,56);h-=56;}
+        else if(!caption.isEmpty()){
+            c.save();c.translate(topWidth/2,has(OriginalMarks.TIME)?92:0);
             float fit=Math.min(1,(topWidth-10)/432);c.scale(fit,fit);
             fill(plate);c.drawRoundRect(-216,12,216,64,15,15,paint);
             text(c,caption,0,48,26,accent,false);
@@ -238,32 +264,36 @@ final class DashHud {
         else if(mini)miniMap(c,line,index,course,margin+r,bottom-(raiseMap?lift:0),r);
         if(speed)dial(c,p,w-margin-r,bottom-(raiseSpeed?h*.16f:0),r);
         if(mileage){
-            float y=bottom-(raiseMap?lift:0)+(mini?-r-98:r-88);
+            float y=bottom-(raiseMap?lift:0)+(mini||has(OriginalMarks.MAP)?-r-98:r-88);
             fill(plate);c.drawRoundRect(margin,y,margin+2*r,y+88,20,20,paint);
             text(c,"累计里程 · km",margin+r,y+28,21,FAINT,false);
             text(c,p==null?"—":String.format(Locale.ROOT,"%.2f",p.meters/1000),margin+r,y+70,37,WHITE,true);
         }
         // Reserve a separate column for the compass. Fit the entire top group above
         // raised bottom instruments, including in narrow side-by-side fusion layouts.
-        boolean left=w>=h&&(incomeValue==null||incomeRight)&&bottom-r-98>=235;
+        boolean left=!has(OriginalMarks.TIME)&&w>=h&&(incomeValue==null||incomeRight)&&bottom-r-98>=235;
         float right=w-margin;
-        if(compass||stamped){
+        if(compass||stamped||incomeValue!=null){
             boolean rightIncome=incomeValue!=null&&incomeRight;
             left=rightIncome;
-            float leftWidth=Math.max(clock?333:0,incomeValue!=null&&!rightIncome?270:left?245:0);
+            float leftWidth=Math.max(clock||has(OriginalMarks.TIME)?333:0,incomeValue!=null&&!rightIncome?270:left?245:0);
             float second=rightIncome?270:altitude||grade?245:0;
-            float required=margin*2+leftWidth+(second>0?second+15:0)+(stamped?0:156);
+            float required=margin*2+leftWidth+(second>0?second+15:0)+(compass&&!joined?156:0);
             float ceiling=mini?bottom-(raiseMap?lift:0)-r-(mileage?98:0):h;
             if(speed)ceiling=Math.min(ceiling,bottom-(raiseSpeed?h*.16f:0)-r);
             float topScale=Math.min(1,Math.min(topWidth/required,(ceiling-10)/(left&&grade?227:196)));
             c.scale(topScale,topScale);
             right=topWidth/topScale-margin;
-            if(!stamped&&!joined)compass(c,right-65,margin+65,course,stopped,live?reading==null:p==null);
-            if(!stamped)right-=156;
+            if(compass&&!joined){
+                compass(c,right-65,margin+65,course,stopped,live?reading==null:p==null);
+                right-=156;
+            }
         }
         if(clock){
             fill(plate);c.drawRoundRect(margin,margin,margin+333,margin+52,16,16,paint);
+            paint.setShadowLayer(2.5f,0,1,0xee000000);
             text(c,DashTrack.local(clockTime).substring(0,19),margin+166,margin+35,27,WHITE,false);
+            paint.clearShadowLayer();
         }
         if(incomeValue!=null){
             float x=incomeRight?right-270:margin,y=margin+65;

@@ -23,6 +23,22 @@ public final class Recorder extends Service implements LocationListener {
     private volatile boolean stopping;
     private FixStatus request;
     private CourseMonitor compass;
+    private final RecordingTrace trace=new RecordingTrace();
+    private void updateTrace(){
+        if(stopping||app.recordingTrace!=trace||!app.cameraRunning)return;
+        try{
+            if(app.db.readTrace(id,trace)){
+                handler.post(this::updateTrace);
+                return;
+            }
+            DashTrack view=trace.snapshot();
+            trace.latest=view.points.isEmpty()||view.end()!=lastFixTime?null:view;
+        }catch(RuntimeException failure){
+            // A missing instrument must never stop GPS logging.
+            trace.latest=null;
+        }
+    }
+    private long lastFixTime;
     private boolean satelliteListener,screenListener;
     private volatile int count;
     private static final String CHANNEL="recording";
@@ -108,12 +124,14 @@ public final class Recorder extends Service implements LocationListener {
                 if(automatic&&app.drive.started(id))app.events.add("gps","AUTO_POWER",id,0);
             }
             app.lastFailure="";
+            app.recordingTrace=trace;
             app.request=request=new FixStatus(SystemClock.elapsedRealtime());
             app.compass=compass=new CourseMonitor(this,handler);
             observe();
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER,2000,0,this,worker.getLooper());
             handler.postDelayed(watch,5000);
             app.cameraLink.begin(id);
+            handler.post(this::updateTrace);
         } catch(SecurityException ex) {fail("PERMISSION_DENIED");}
           catch(RuntimeException ex) {fail("START_FAIL");}
         finally {app.starting=false;}
@@ -183,6 +201,8 @@ public final class Recorder extends Service implements LocationListener {
             compass.accepted(location);
             request.anchor(location.getElapsedRealtimeNanos(),location.getTime());
             boolean first=request.last<0,recovered=request.missing;
+            lastFixTime=location.getTime();
+            updateTrace();
             request.received(SystemClock.elapsedRealtime());
             count++;
             if(first)stopSatellites();
@@ -218,6 +238,7 @@ public final class Recorder extends Service implements LocationListener {
     @Override public void onDestroy(){
         stopping=true;app.starting=false;
         if(app.request==request)app.request=null;
+        if(app.recordingTrace==trace)app.recordingTrace=null;
         if(app.compass==compass)app.compass=null;
         if(compass!=null)compass.close();
         if(id!=null)app.cameraLink.end();

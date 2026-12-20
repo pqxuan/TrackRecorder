@@ -12,7 +12,7 @@ final class LivePreview extends FrameLayout {
     private final MainActivity activity;
     private final RoadApp app;
     private final View web,overlay;
-    private final DashHud hud=new DashHud();
+    private DashHud hud=new DashHud();
     private final DashTrack empty=new DashTrack();
     private final Matrix transform=new Matrix();
     private CameraFeed feed;
@@ -253,11 +253,14 @@ final class LivePreview extends FrameLayout {
         positionImage();
         line=track;
         if(getVisibility()!=VISIBLE){
-            HudEditor.load(activity,hud);
+            hud=HudEditor.live(activity);
             DashHud fixed=app.activeStamp;
             if(fixed!=null){
-                hud.compass=true;hud.combine=false;hud.compassStyle=fixed.dialDesign();
-                hud.accent=fixed.accent;hud.size=fixed.size;hud.opacity=fixed.opacity;
+                if(app.cameraLink.stampMode()==OriginalMarks.CUSTOM)hud=fixed.copy();
+                else if(fixed.compass){
+                    hud.compass=true;hud.combine=false;hud.compassStyle=fixed.dialDesign();
+                    hud.accent=fixed.accent;hud.size=fixed.size;hud.opacity=fixed.opacity;
+                }
             }
             lastFrame=SystemClock.elapsedRealtime();
             setVisibility(VISIBLE);feed.visible(true);post(tick);

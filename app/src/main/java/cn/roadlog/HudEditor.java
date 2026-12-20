@@ -34,7 +34,7 @@ final class HudEditor {
         hud.raiseMap=p.getBoolean("raiseMap",false);hud.raiseSpeed=p.getBoolean("raiseSpeed",false);
     }
     private static void save(Context c,DashHud h){
-        if(!h.compass)((RoadApp)c.getApplicationContext()).cameraLink.writeCompass(false);
+
         prefs(c).edit().putInt("style",h.style).putInt("accent",h.accent).putInt("size",h.size)
             .putInt("opacity",h.opacity).putString("caption",h.caption)
             .putBoolean("compass",h.compass).putInt("compassStyle",h.compassStyle)
@@ -75,6 +75,13 @@ final class HudEditor {
         });
         fields.addView(selector,-1,dp(48));return selector;
     }
+    static DashHud live(Context context){
+        DashHud settings=new DashHud();
+        settings.altitude=true;settings.grade=true;
+        load(context,settings);
+        settings.clock=true;
+        return settings;
+    }
     HudEditor(Activity host,DashHud source,Consumer<DashHud> applied){
         this.host=host;edit=source.copy();
         DashTrack demo=new DashTrack();
@@ -96,7 +103,7 @@ final class HudEditor {
         fields=new LinearLayout(host);fields.setOrientation(LinearLayout.VERTICAL);
         fields.setPadding(dp(16),dp(8),dp(16),dp(10));scroll.addView(fields);
         body.addView(scroll,new LinearLayout.LayoutParams(-1,dp(Math.max(80,Math.min(350,height/2-60)))));
-        TextView hint=new TextView(host);hint.setText("上方为示例数据。保存后用于实景与合成。录制时直接写入指南针需在行车录像页另行开启，录制中的写入样式保持不变。");
+        TextView hint=new TextView(host);hint.setText("上方为示例。选择「时间和全部已选行程水印」后，勾选的项目会永久写入新原片。已录制的内容无法移除。");
         fields.addView(hint);
         select(STYLES,edit.style,i->edit.style=i);
         int color=0;
@@ -139,7 +146,11 @@ final class HudEditor {
         flag("车速",edit.speed,v->edit.speed=v);flag("上移车速",edit.raiseSpeed,v->edit.raiseSpeed=v);
         flag("累计里程",edit.mileage,v->edit.mileage=v);
         flag("上移路线和里程",edit.raiseMap,v->edit.raiseMap=v);
-        flag("日期和时间",edit.clock,v->edit.clock=v);
+        if(host instanceof CameraActivity||edit.has(OriginalMarks.TIME)){
+            TextView clock=new TextView(host);
+            clock.setText("日期和时间 · 原片始终保留");clock.setMinHeight(dp(44));
+            fields.addView(clock,-1,-2);
+        }else flag("日期和时间",edit.clock,v->edit.clock=v);
         flag("GPS 海拔",edit.altitude,v->edit.altitude=v);flag("估算坡度",edit.grade,v->edit.grade=v);
         new AlertDialog.Builder(host).setTitle("行程水印").setView(body).setPositiveButton("保存",(d,i)->{
             save(host,edit);applied.accept(edit);
