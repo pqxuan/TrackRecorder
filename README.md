@@ -2,7 +2,7 @@
 
 在 Android 手机上记录一趟行程，沿时间轴回看走过的路，再把它做成地图动画，或把路线和仪表叠到行车录像上。已有带时间戳的 GPX 文件，也可以直接导入制片。
 
-**Android 8.0+** · **v0.18.4 试用版** · [从源码构建](#从源码构建) · [数据与隐私](#数据与隐私) · [许可与鸣谢](#许可与鸣谢)
+**[下载 APK · 44.4 MB](https://github.com/pqxuan/TrackRecorder/releases/download/v0.18.4/TrackRecorder-0.18.4.apk)** · [v0.18.4 试用版说明](https://github.com/pqxuan/TrackRecorder/releases/tag/v0.18.4) · Android 8.0+ · [从源码构建](#从源码构建) · [数据与隐私](#数据与隐私) · [许可与鸣谢](#许可与鸣谢)
 
 <p align="center">
   <img src="media/themes.png" width="620" alt="同一段模拟行程在钢笔线稿、赛博霓虹、工程蓝图、复古纸图、清新日间和暗夜朱砂六种主题下的预览">
