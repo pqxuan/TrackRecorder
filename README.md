@@ -61,7 +61,7 @@ Windows 使用 `gradlew.bat :app:assembleDebug`。输出位于 `app/build/output
 
 ## 许可与鸣谢
 
-本项目的原创代码采用 [BSD 零条款许可（0BSD）](LICENSE)，可自由使用、修改、分发和商用，无需署名。引入的代码、字体、地图数据和工具分别适用各自的许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+本项目的原创代码采用 [MIT 许可证](LICENSE)，允许使用、修改、分发和商用。分发软件副本或其重要部分时，请保留原版权声明和许可声明。引入的代码、字体、地图数据和工具分别适用各自的许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 - 感谢 [OpenTracks](https://github.com/OpenTracksApp/OpenTracks) 提供了 Android 长时间轨迹记录、服务生命周期和 GPX 处理方面的参考。
 - 感谢 [Route Map Studio](https://github.com/manwithshit/route-map-studio) 的地图影片创意和开源实现。本项目从中适配了 12 套主题，参考了镜头和分镜设计，保留[原 MIT 许可](licenses/route-map-studio.txt)。
