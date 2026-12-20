@@ -2,13 +2,55 @@
 
 在 Android 手机上记录一趟行程，沿时间轴回看走过的路，再把它做成地图动画，或把路线和仪表叠到行车录像上。已有带时间戳的 GPX 文件，也可以直接导入制片。
 
-**[下载 APK · 44.4 MB](https://github.com/pqxuan/TrackRecorder/releases/download/v0.18.4/TrackRecorder-0.18.4.apk)** · [v0.18.4 试用版说明](https://github.com/pqxuan/TrackRecorder/releases/tag/v0.18.4) · Android 8.0+ · [从源码构建](#从源码构建) · [数据与隐私](#数据与隐私) · [许可与鸣谢](#许可与鸣谢)
+**[下载 APK · 44.4 MB](https://github.com/pqxuan/TrackRecorder/releases/download/v0.18.4/TrackRecorder-0.18.4.apk)** · [v0.18.4 试用版说明](https://github.com/pqxuan/TrackRecorder/releases/tag/v0.18.4) · Android 8.0+ · [功能截图](#功能截图) · [从源码构建](#从源码构建) · [数据与隐私](#数据与隐私) · [许可与鸣谢](#许可与鸣谢)
+
+## 功能截图
+
+以下截图来自 v0.18.4 的本地预览，使用模拟行程。点击图片可查看大图。
+
+### 行车记录仪预览
+
+横屏时可全屏查看车速、里程、指南针和已录路线。竖屏时可切换地图与实景，也能暂停或结束记录。
 
 <p align="center">
-  <img src="media/themes.png" width="620" alt="同一段模拟行程在钢笔线稿、赛博霓虹、工程蓝图、复古纸图、清新日间和暗夜朱砂六种主题下的预览">
+  <a href="media/screenshots/dashcam.jpg"><img src="media/screenshots/dashcam.jpg" width="75%" alt="横屏全屏预览，显示时间、海拔、坡度、指南针、累计里程、已录路线和车速"></a>
+  <a href="media/screenshots/viewfinder.png"><img src="media/screenshots/viewfinder.png" width="23%" alt="竖屏记录页，横向取景框下方有地图、实景、锁定横屏和全屏按钮"></a>
 </p>
 
-*同一段模拟路线的六种呈现。左上把指南针与全程小地图合在一起，右上用方形小地图显示已走路段。底图由 OpenFreeMap 提供，© OpenMapTiles © OpenStreetMap contributors。*
+*道路画面由 AI 生成，用于模拟相机输入。仪表由应用的 [DashHud](app/src/main/java/cn/roadlog/DashHud.java) 绘制。*
+
+### 记录、回放与导出
+
+记录时查看当前位置和已走路线，结束后拖动时间轴回看行程。选择「导出视频」，即可切换主题并预览成片。
+
+<p align="center">
+  <a href="media/screenshots/recording.png"><img src="media/screenshots/recording.png" width="32%" alt="记录页的实时轨迹、定位状态、累计里程和有效记录时长"></a>
+  <a href="media/screenshots/replay.png"><img src="media/screenshots/replay.png" width="32%" alt="行程详情页的地图回放、时间轴、断段提示和导出选项"></a>
+  <a href="media/screenshots/theme-picker.png"><img src="media/screenshots/theme-picker.png" width="32%" alt="导出视频页的主题选择器，正在预览夜景中的赛博霓虹主题"></a>
+</p>
+
+### 视频渲染自定义
+
+在「自定义编辑」中调整路线和标记，设置镜头的转弯偏移，或合并指南针和小地图。顶部预览会同步更新。
+
+<p align="center">
+  <a href="media/screenshots/route-style.png"><img src="media/screenshots/route-style.png" width="32%" alt="复古纸图的轨迹与标记设置，调整路线色、宽度和行驶标记"></a>
+  <a href="media/screenshots/camera-follow.png"><img src="media/screenshots/camera-follow.png" width="32%" alt="暗夜青的镜头与跟拍设置，选择车头朝上，调整转弯偏移、动感和倾斜角"></a>
+  <a href="media/screenshots/components.png"><img src="media/screenshots/components.png" width="32%" alt="钢笔线稿的画面组件设置，选择指南针样式、小地图形状和大小，并开启合并指南针"></a>
+</p>
+
+<details>
+<summary>展开对比同一段路线的六种渲染主题</summary>
+
+<p align="center">
+  <a href="media/themes.png"><img src="media/themes.png" width="620" alt="同一段模拟行程在钢笔线稿、赛博霓虹、工程蓝图、复古纸图、清新日间和暗夜朱砂六种主题下的预览"></a>
+</p>
+
+左上图把指南针与全程小地图合在一起，右上图用方形小地图显示已走路段。
+
+</details>
+
+底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。
 
 ## 做出第一段视频
 
