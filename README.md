@@ -59,6 +59,11 @@ Windows 使用 `gradlew.bat :app:assembleDebug`。输出位于 `app/build/output
 | [界面与渲染](app/src/main/assets/) | WebView 界面、轨迹时间轴、地图、主题和逐帧绘制 |
 | [资源工具](tools/) | 矢量瓦片解码器打包、离线字形模板生成。应用已内置所需资源，常规构建无需 Node.js 或 Python |
 
+## 项目开发者
+
+- **[pqxuan](https://github.com/pqxuan)** 发起并主导项目，负责功能设计和真机测试。
+- **Codex**（OpenAI 的 AI 编程助手）参与 Android 功能开发、轨迹视频渲染、问题排查和自动化测试。
+
 ## 许可与鸣谢
 
 本项目的原创代码采用 [MIT 许可证](LICENSE)，允许使用、修改、分发和商用。分发软件副本或其重要部分时，请保留原版权声明和许可声明。引入的代码、字体、地图数据和工具分别适用各自的许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
